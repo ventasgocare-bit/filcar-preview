@@ -1,0 +1,394 @@
+/* =========================================================================
+   FILCAR — filtro industrial en 3D (Three.js r158, sin módulos)
+   Se arma por código: tapas metálicas, malla exterior de metal expandido,
+   tubo interior perforado y papel filtrante plisado.
+   Modos:
+     - "hero":  filtro armado que gira; se abre un poco al pasar el mouse.
+     - "story": vista explotada controlada por scroll (reacondicionamiento).
+   API: window.FilcarFilter3D.mount(el, { mode, labels }) -> { setProgress(p) }
+   ========================================================================= */
+(function () {
+  "use strict";
+
+  function webglOK() {
+    try {
+      var c = document.createElement("canvas");
+      return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
+    } catch (e) { return false; }
+  }
+
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var ease = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  var seg = function (p, a, b) { return ease(clamp((p - a) / (b - a), 0, 1)); };
+  var lerp = function (a, b, t) { return a + (b - a) * t; };
+
+  function canvasTex(w, h, draw, rx, ry) {
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    draw(c.getContext("2d"), w, h);
+    var t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx || 1, ry || 1);
+    t.anisotropy = 4;
+    return t;
+  }
+
+  // Malla de metal expandido (rombos): blanco = metal, negro = hueco
+  function diamondAlpha() {
+    return canvasTex(128, 128, function (g, w, h) {
+      g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+      g.strokeStyle = "#fff"; g.lineWidth = 10;
+      g.beginPath();
+      // rombo con vértices en los bordes: al repetirse forma la malla completa
+      g.moveTo(0, h / 2); g.lineTo(w / 2, 0); g.lineTo(w, h / 2); g.lineTo(w / 2, h); g.closePath();
+      g.stroke();
+    }, 36, 19);
+  }
+
+  // Plancha perforada: blanco = metal, negro = agujero
+  function perforatedAlpha() {
+    return canvasTex(64, 64, function (g, w, h) {
+      g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#000";
+      [[16, 16], [48, 48]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 10, 0, Math.PI * 2); g.fill(); });
+    }, 30, 16);
+  }
+
+  // Papel filtrante: fibras verticales y leve variación de tono
+  function paperTex() {
+    return canvasTex(512, 256, function (g, w, h) {
+      g.fillStyle = "#f1dc9c"; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 2600; i++) {
+        var x = Math.random() * w, y = Math.random() * h, l = 6 + Math.random() * 30, a = Math.random() * .08;
+        g.strokeStyle = Math.random() < .5 ? "rgba(120,90,30," + a + ")" : "rgba(255,255,240," + a + ")";
+        g.lineWidth = .6 + Math.random(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 2, y + l); g.stroke();
+      }
+      var gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, "rgba(90,60,10,.10)"); gr.addColorStop(.08, "rgba(0,0,0,0)"); gr.addColorStop(.92, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(90,60,10,.12)");
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }, 6, 1);
+  }
+
+  // Metal cepillado: rayas finas en una dirección (para la rugosidad)
+  function brushedTex() {
+    return canvasTex(512, 64, function (g, w, h) {
+      g.fillStyle = "#6a6a6a"; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 900; i++) {
+        var y = Math.random() * h, v = 80 + Math.random() * 90 | 0;
+        g.strokeStyle = "rgba(" + v + "," + v + "," + v + ",.35)"; g.lineWidth = Math.random() * 1.2;
+        g.beginPath(); g.moveTo(Math.random() * w, y); g.lineTo(Math.random() * w, y); g.stroke();
+      }
+    }, 4, 1);
+  }
+
+  // Sombra suave bajo el filtro
+  function blobTex() {
+    return canvasTex(128, 128, function (g, w, h) {
+      var r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      r.addColorStop(0, "rgba(13,18,48,.55)"); r.addColorStop(1, "rgba(13,18,48,0)");
+      g.fillStyle = r; g.fillRect(0, 0, w, h);
+    });
+  }
+
+  // Papel plisado: zigzag cerrado alrededor del eje
+  function pleatGeometry(n, ro, ri, h) {
+    var pos = [], uv = [], idx = [], steps = n * 2, i;
+    for (i = 0; i <= steps; i++) {
+      var a = i / steps * Math.PI * 2, r = (i % 2 === 0) ? ro : ri;
+      var x = Math.cos(a) * r, z = Math.sin(a) * r;
+      pos.push(x, -h / 2, z, x, h / 2, z);
+      uv.push(i / steps, 0, i / steps, 1);
+    }
+    for (i = 0; i < steps; i++) {
+      var a0 = i * 2, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+      idx.push(a0, b0, a1, b0, b1, a1);
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g = g.toNonIndexed();
+    g.computeVertexNormals();
+    return g;
+  }
+
+  // Tapa metálica con canal (perfil girado)
+  function capGeometry(rIn, rOut) {
+    var p = [
+      [rIn, -0.1], [rIn, 0.025], [rOut, 0.025], [rOut, -0.27],
+      [rOut - 0.03, -0.27], [rOut - 0.03, -0.012], [rIn + 0.035, -0.012], [rIn + 0.035, -0.1]
+    ].map(function (v) { return new THREE.Vector2(v[0], v[1]); });
+    p.push(p[0].clone());
+    return new THREE.LatheGeometry(p, 96);
+  }
+
+  // Ambiente para reflejos metálicos (estudio simple)
+  function buildEnvironment(renderer) {
+    var env = new THREE.Scene();
+    var geo = new THREE.SphereGeometry(10, 32, 16);
+    var cols = [], pos = geo.attributes.position, top = new THREE.Color("#f4f6ff"), bot = new THREE.Color("#6b7080"), c = new THREE.Color();
+    for (var i = 0; i < pos.count; i++) {
+      var t = clamp((pos.getY(i) + 10) / 20, 0, 1);
+      c.copy(bot).lerp(top, Math.pow(t, .8));
+      cols.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+    env.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true })));
+    function panel(x, y, z, w, h, k, col) {
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col || "#ffffff").multiplyScalar(k), side: THREE.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+    }
+    panel(5, 5, 5, 6, 4, 4);
+    panel(-6, 2, -3, 3, 6, 2.2, "#9fb0ff");
+    panel(-4, -3, 5, 4, 2, 0.9, "#ffd6d2");
+    panel(0, 8, 0, 8, 8, 3);
+    var pm = new THREE.PMREMGenerator(renderer);
+    var tex = pm.fromScene(env, 0.035).texture;
+    pm.dispose();
+    return tex;
+  }
+
+  function mount(el, opts) {
+    opts = opts || {};
+    if (!el || !window.THREE || !webglOK()) return null;
+    if (el.querySelector("canvas")) return null; // montaje idempotente
+
+    var mode = opts.mode || "hero";
+    var H = 1.75, R = 1.15, RI = 0.93;
+    var IMG = (opts.imgBase || "assets/img/"), VER = "?v=" + (opts.ver || (window.__FILCAR__ && window.__FILCAR__.version) || "1");
+
+    var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    el.appendChild(renderer.domElement);
+
+    var scene = new THREE.Scene();
+    scene.environment = buildEnvironment(renderer);
+    var camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f9c, 0.55));
+    var key = new THREE.DirectionalLight(0xfff6ea, 2.4); key.position.set(1.2, 9, 2.2); scene.add(key);
+    key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6; key.shadow.bias = -0.0004;
+    key.shadow.camera.left = key.shadow.camera.bottom = -4; key.shadow.camera.right = key.shadow.camera.top = 4;
+    var fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(-4, 2, 5); scene.add(fill);
+    var rim = new THREE.DirectionalLight(0xb9c4ff, 1.2); rim.position.set(-5, 2, -4); scene.add(rim);
+    var red = new THREE.DirectionalLight(0xff4a3d, 0.25); red.position.set(-4, -3, 4); scene.add(red);
+
+    var root = new THREE.Group(); scene.add(root);
+    var filter = new THREE.Group(); root.add(filter);
+
+    // Materiales
+    var metalClean = new THREE.Color("#c9ced6"), metalDirty = new THREE.Color("#6f5b45");
+    var brushed = brushedTex();
+    var capMat = new THREE.MeshStandardMaterial({ color: metalClean.clone(), metalness: 1, roughness: 0.32, roughnessMap: brushed });
+    var meshClean = new THREE.Color("#8d8f93");
+    var meshMat = new THREE.MeshStandardMaterial({ color: meshClean.clone(), metalness: 0.95, roughness: 0.3, alphaMap: diamondAlpha(), alphaTest: 0.5, side: THREE.DoubleSide });
+    var tubeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#b9bec9"), metalness: 0.8, roughness: 0.4, alphaMap: perforatedAlpha(), alphaTest: 0.5, side: THREE.DoubleSide });
+    var ptex = paperTex(); ptex.colorSpace = THREE.SRGBColorSpace;
+    var paperNew = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f0a04a"), map: ptex, bumpMap: ptex, bumpScale: 0.6, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 });
+    var paperOld = new THREE.MeshStandardMaterial({ color: new THREE.Color("#4a3c30"), roughness: 0.95, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 });
+    var gasketMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#1a1b20"), roughness: 0.75, metalness: 0 });
+
+    // Piezas
+    var capGeo = capGeometry(RI - 0.06, R + 0.1);
+    var capTop = new THREE.Group();
+    var capTopMesh = new THREE.Mesh(capGeo, capMat); capTop.add(capTopMesh);
+    var gasket = new THREE.Mesh(new THREE.TorusGeometry((RI + R) / 2 + 0.02, 0.075, 16, 120), gasketMat);
+    gasket.rotation.x = Math.PI / 2; gasket.position.y = 0.07; capTop.add(gasket);
+    var capBot = new THREE.Group();
+    var capBotMesh = new THREE.Mesh(capGeo, capMat); capBotMesh.rotation.x = Math.PI; capBot.add(capBotMesh);
+
+    var outer = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.055, R + 0.055, H, 96, 1, true), meshMat);
+    var tube = new THREE.Mesh(new THREE.CylinderGeometry(RI - 0.02, RI - 0.02, H, 64, 1, true), tubeMat);
+    var pleatGeo = pleatGeometry(88, R, RI + 0.03, H - 0.04);
+    var mediaNew = new THREE.Mesh(pleatGeo, paperNew);
+    var mediaOld = new THREE.Mesh(pleatGeo, paperOld);
+
+    [capTop, capBot].forEach(function (c, k) {
+      var lip = new THREE.Mesh(new THREE.TorusGeometry(R + 0.1, 0.022, 10, 120), capMat);
+      lip.rotation.x = Math.PI / 2; lip.position.y = k ? 0.27 : -0.27; c.add(lip);
+    });
+    var loader = new THREE.TextureLoader(), WHITE = new THREE.Color("#ffffff"), skinDirty = new THREE.Color("#5a4632");
+    function photoTex(name, rx, onload) {
+      var t = loader.load(IMG + name + VER, onload);
+      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(rx, 1); t.anisotropy = 8;
+      return t;
+    }
+    var skinMat = new THREE.MeshStandardMaterial({ map: photoTex("textura-filtro-cuerpo.webp", 7), roughness: 0.62, metalness: 0.05, transparent: true });
+    var skin = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.06, R + 0.06, H - 0.02, 128, 1, true), skinMat);
+    var capSkinMat = new THREE.MeshStandardMaterial({ map: photoTex("textura-filtro-tapa.webp", 9), roughness: 0.3, metalness: 0.55 });
+    [capTop, capBot].forEach(function (c, k) {
+      var band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.103, R + 0.103, 0.27, 128, 1, true), capSkinMat);
+      band.position.y = k ? 0.135 : -0.135; c.add(band);
+    });
+    outer.add(skin);
+    filter.add(capTop, capBot, outer, tube, mediaNew, mediaOld);
+    filter.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    if (mode !== "story") {
+      var ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.22 }));
+      ground.rotation.x = -Math.PI / 2; ground.position.y = -H / 2 - 0.05; ground.receiveShadow = true; root.add(ground);
+    }
+    var baseTop = H / 2 + 0.02, baseBot = -H / 2 - 0.02;
+
+    var shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: blobTex(), transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = -H / 2 - 0.35; root.add(shadow);
+
+    root.rotation.x = 0.32;
+    root.rotation.z = -0.06;
+
+    var story = mode === "story";
+    mediaOld.visible = story;
+    if (!story) { mediaNew.visible = true; }
+
+    // Etiquetas HTML proyectadas desde 3D
+    var labels = {};
+    if (opts.labels) {
+      Array.prototype.forEach.call(opts.labels.querySelectorAll("[data-label]"), function (n) { labels[n.getAttribute("data-label")] = n; });
+    }
+
+    var state = { p: 0, explode: 0, explodeTarget: 0, mx: 0, my: 0, tx: 0, ty: 0, spin: 0 };
+    var halfW = story ? 3.2 : 1.75, halfH = story ? 2.45 : 1.75;
+
+    function resize() {
+      var w = el.clientWidth || 1, h = el.clientHeight || 1;
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = "100%"; renderer.domElement.style.height = "100%";
+      camera.aspect = w / h;
+      var t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      var d = Math.max(halfH / t, halfW / (t * camera.aspect));
+      camera.position.set(0, story ? 0.35 : 0.2, d + 1.2);
+      camera.lookAt(0, story ? 0 : -0.05, 0);
+      camera.updateProjectionMatrix();
+    }
+
+    var v = new THREE.Vector3();
+    function placeLabel(name, obj, ox, oy, alpha) {
+      var n = labels[name]; if (!n) return;
+      obj.getWorldPosition(v); v.x += ox; v.y += oy; v.project(camera);
+      var x = (v.x * .5 + .5) * el.clientWidth, y = (-v.y * .5 + .5) * el.clientHeight;
+      // que la etiqueta nunca se salga del área visible
+      x = clamp(x - 40, 4, Math.max(4, el.clientWidth - n.offsetWidth - 4)) + 40;
+      y = clamp(y, 18, el.clientHeight - 6);
+      n.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
+      n.style.opacity = alpha.toFixed(3);
+    }
+
+    function applyStory(p) {
+      var e1 = seg(p, 0.04, 0.24);   // se desarma
+      var e2 = seg(p, 0.26, 0.44);   // sale el papel saturado
+      var e3 = seg(p, 0.44, 0.60);   // limpieza de metales
+      var e4 = seg(p, 0.60, 0.78);   // entra papel nuevo
+      var e5 = seg(p, 0.80, 0.97);   // se vuelve a armar
+      var ex = e1 * (1 - e5);
+      setSkin(1 - clamp(ex * 4, 0, 1));
+
+      capTop.position.y = baseTop + ex * 1.55;
+      capBot.position.y = baseBot - ex * 1.35;
+      outer.position.x = ex * 1.95;
+      outer.position.y = ex * 0.1;
+      tube.position.y = 0;
+
+      mediaOld.visible = e2 < 1;
+      mediaOld.position.x = -e2 * 2.4;
+      mediaOld.position.y = -e2 * 0.5;
+      mediaOld.rotation.z = e2 * 0.35;
+      paperOld.opacity = 1 - e2 * 0.95;
+
+      mediaNew.visible = e4 > 0;
+      mediaNew.position.y = (1 - e4) * 3.2;
+      paperNew.opacity = e4;
+
+      var dirt = 1 - e3;
+      capMat.color.copy(metalClean).lerp(metalDirty, dirt * 0.85);
+      meshMat.color.copy(meshClean).lerp(metalDirty, dirt * 0.85);
+      skinMat.color.copy(WHITE).lerp(skinDirty, dirt * 0.9);
+      capSkinMat.color.copy(WHITE).lerp(skinDirty, dirt * 0.85);
+      capMat.roughness = lerp(0.28, 0.75, dirt);
+      meshMat.roughness = lerp(0.35, 0.8, dirt);
+
+      shadow.position.y = baseBot - ex * 1.35 - 0.3;
+
+      if (labels.top) {
+        var la = clamp(e1 * 1.4 - e5 * 1.4, 0, 1);
+        placeLabel("top", capTop, -1.9, 0.12, la);
+        placeLabel("mesh", outer, -0.4, H / 2 + 0.28, la);
+        placeLabel("old", mediaOld, 0, -H / 2 - 0.35, clamp(e1 * 1.4, 0, 1) * (1 - e2));
+        placeLabel("new", mediaNew, -1.35, 0.25, clamp(e4 * 1.3, 0, 1) * (1 - e5));
+      }
+    }
+
+    function applyHero() {
+      state.explode += (state.explodeTarget - state.explode) * 0.08;
+      var ex = state.explode;
+      setSkin(1 - clamp(ex * 3, 0, 1));
+      capTop.position.y = baseTop + ex * 0.7;
+      capBot.position.y = baseBot - ex * 0.55;
+      outer.position.y = ex * 0.05;
+      outer.scale.set(1 + ex * 0.22, 1, 1 + ex * 0.22);
+    }
+
+    function setSkin(a) { skinMat.opacity = a; skin.visible = a > 0.01; skinMat.depthWrite = a > 0.99; meshMat.visible = a < 0.99 ? true : false; mediaNew.visible = story ? mediaNew.visible : true; }
+    var running = false, raf = 0, last = performance.now();
+    function frame(now) {
+      raf = requestAnimationFrame(frame);
+      var dt = Math.min((now - last) / 1000, 0.05); last = now;
+      state.tx += (state.mx - state.tx) * 0.06;
+      state.ty += (state.my - state.ty) * 0.06;
+      state.spin += dt * (story ? 0.12 : 0.32);
+      if (story) {
+        // En la vista explotada cada pieza gira sobre su propio eje: así las
+        // piezas separadas quedan en su lugar de la pantalla.
+        filter.rotation.y = state.tx * 0.25;
+        capTop.rotation.y = capBot.rotation.y = outer.rotation.y = tube.rotation.y = mediaNew.rotation.y = state.spin;
+        mediaOld.rotation.y = state.spin;
+      } else {
+        filter.rotation.y = state.spin + state.tx * 0.6;
+      }
+      root.rotation.x = 0.32 + state.ty * 0.18;
+      if (story) applyStory(state.p); else {
+        applyHero();
+        filter.position.y = Math.sin(now / 1400) * 0.025;
+      }
+      renderer.render(scene, camera);
+    }
+    function start() { if (running) return; running = true; last = performance.now(); raf = requestAnimationFrame(frame); }
+    function stop() { running = false; cancelAnimationFrame(raf); }
+
+    resize();
+    if (story) applyStory(0); else applyHero();
+    renderer.render(scene, camera);
+
+    if ("ResizeObserver" in window) new ResizeObserver(resize).observe(el);
+    else window.addEventListener("resize", resize);
+
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (es) { es.forEach(function (e) { e.isIntersecting ? start() : stop(); }); }, { threshold: 0 }).observe(el);
+    } else start();
+
+    var hoverHost = opts.hoverHost || el;
+    if (matchMedia("(hover: hover)").matches) {
+      window.addEventListener("pointermove", function (e) {
+        state.mx = (e.clientX / window.innerWidth - .5) * 2;
+        state.my = (e.clientY / window.innerHeight - .5) * 2;
+      }, { passive: true });
+      if (!story) {
+        hoverHost.addEventListener("pointerenter", function () { state.explodeTarget = 1; });
+        hoverHost.addEventListener("pointerleave", function () { state.explodeTarget = 0; });
+      }
+    } else if (!story) {
+      // En pantallas táctiles: tocar abre y cierra el filtro
+      hoverHost.addEventListener("click", function () { state.explodeTarget = state.explodeTarget ? 0 : 1; });
+    }
+
+    return {
+      setProgress: function (p) { state.p = clamp(p, 0, 1); },
+      setExplode: function (x) { state.explodeTarget = clamp(x, 0, 1); }
+    };
+  }
+
+  window.FilcarFilter3D = { mount: mount, supported: webglOK };
+})();

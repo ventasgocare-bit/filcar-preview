@@ -1,0 +1,435 @@
+/* =========================================================================
+   FILCAR — interacciones del sitio (IIFE, sin módulos)
+   Todo el contenido importante está en el HTML; esto solo lo enriquece.
+   ========================================================================= */
+(function () {
+  "use strict";
+  var doc = document.documentElement;
+  doc.classList.remove("no-js");
+  var CFG = window.__FILCAR__ || {};
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+
+  function safe(fn, name) {
+    try { fn(); } catch (e) { if (window.console) console.warn("[filcar] " + name + " falló:", e); }
+  }
+
+  function waLink(number, text) {
+    return "https://wa.me/" + number + (text ? "?text=" + encodeURIComponent(text) : "");
+  }
+
+  /* ---------- Header ---------- */
+  function initHeader() {
+    var h = $(".site-header"); if (!h) return;
+    var onScroll = function () { h.classList.toggle("is-scrolled", window.scrollY > 8); };
+    onScroll(); window.addEventListener("scroll", onScroll, { passive: true });
+  }
+
+  /* ---------- Menú móvil y desplegable ---------- */
+  function initNav() {
+    var t = $(".menu-toggle");
+    if (t) t.addEventListener("click", function () {
+      var open = document.body.classList.toggle("nav-open");
+      t.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    $$(".nav .dd > button").forEach(function (b) {
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var dd = b.parentNode, open = !dd.classList.contains("is-open");
+        $$(".nav .dd").forEach(function (x) { x.classList.remove("is-open"); });
+        dd.classList.toggle("is-open", open);
+        b.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    });
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest(".dd")) $$(".nav .dd").forEach(function (x) { x.classList.remove("is-open"); });
+    });
+    $$(".nav a").forEach(function (a) { a.addEventListener("click", function () { document.body.classList.remove("nav-open"); }); });
+  }
+
+  /* ---------- Barra de progreso de lectura ---------- */
+  function initProgress() {
+    var bar = $(".progress"); if (!bar) return;
+    var on = function () {
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.transform = "scaleX(" + (max > 0 ? clamp(window.scrollY / max, 0, 1) : 0) + ")";
+    };
+    on(); window.addEventListener("scroll", on, { passive: true }); window.addEventListener("resize", on);
+  }
+
+  /* ---------- Revelado al hacer scroll ---------- */
+  function initReveal() {
+    var els = $$(".reveal, .reveal-stagger");
+    if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("is-in"); }); return; }
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+    }, { threshold: 0.05, rootMargin: "0px 0px -5% 0px" });
+    els.forEach(function (e) { io.observe(e); });
+    // red de seguridad: nada queda oculto
+    setTimeout(function () { els.forEach(function (e) { e.classList.add("is-in"); }); }, 6000);
+  }
+
+  /* ---------- Cifras que cuentan ---------- */
+  function initCount() {
+    var els = $$("[data-count]"); if (!els.length) return;
+    var run = function (el) {
+      var to = parseFloat(el.getAttribute("data-count")), pre = el.getAttribute("data-pre") || "", suf = el.getAttribute("data-suf") || "";
+      var t0 = performance.now(), dur = 1400;
+      (function step(now) {
+        var k = clamp((now - t0) / dur, 0, 1), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = pre + Math.round(to * e) + suf;
+        if (k < 1) requestAnimationFrame(step);
+      })(t0);
+    };
+    if (!("IntersectionObserver" in window)) { els.forEach(run); return; }
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { run(e.target); io.unobserve(e.target); } });
+    }, { threshold: 0.05 });
+    els.forEach(function (e) { io.observe(e); });
+  }
+
+  /* ---------- Inclinación 3D de tarjetas ---------- */
+  function initTilt() {
+    if (!matchMedia("(hover: hover)").matches) return;
+    $$("[data-tilt]").forEach(function (card) {
+      card.style.transformStyle = "preserve-3d";
+      card.addEventListener("pointermove", function (e) {
+        var r = card.getBoundingClientRect();
+        var x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        card.style.transform = "perspective(900px) rotateY(" + (x * 9).toFixed(2) + "deg) rotateX(" + (-y * 9).toFixed(2) + "deg) translateY(-4px)";
+        card.style.setProperty("--gx", ((x + .5) * 100).toFixed(1) + "%");
+        card.style.setProperty("--gy", ((y + .5) * 100).toFixed(1) + "%");
+      });
+      card.addEventListener("pointerleave", function () { card.style.transform = ""; });
+    });
+  }
+
+  /* ---------- Botón magnético ---------- */
+  function initMagnetic() {
+    if (!matchMedia("(hover: hover)").matches) return;
+    $$("[data-magnetic]").forEach(function (b) {
+      b.addEventListener("pointermove", function (e) {
+        var r = b.getBoundingClientRect();
+        var x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+        b.style.transform = "translate(" + (x * .18).toFixed(1) + "px," + (y * .28).toFixed(1) + "px)";
+      });
+      b.addEventListener("pointerleave", function () { b.style.transform = ""; });
+    });
+  }
+
+  /* ---------- Filtro 3D: portada ---------- */
+  function initHero3D() {
+    var host = $("[data-filter3d='hero']"); if (!host || !window.FilcarFilter3D) return;
+    var fig = host.closest(".hero-figure");
+    var api = window.FilcarFilter3D.mount(host, { mode: "hero", hoverHost: fig || host });
+    if (api && fig) fig.classList.add("is-3d");
+  }
+
+  /* ---------- Filtro 3D: historia del reacondicionamiento ---------- */
+  function initStory() {
+    var sec = $("[data-story]"); if (!sec) return;
+    var host = $("[data-filter3d='story']", sec);
+    var steps = $$(".story-steps li", sec);
+    var bar = $(".story-bar i", sec);
+    var api = window.FilcarFilter3D ? window.FilcarFilter3D.mount(host, { mode: "story", labels: $(".story-labels", sec) }) : null;
+    if (!api) { sec.classList.add("no-3d"); return; }
+    sec.classList.add("is-3d");
+    var bounds = [0, 0.08, 0.27, 0.45, 0.62];
+    var current = -1;
+    function update() {
+      var r = sec.getBoundingClientRect();
+      var total = r.height - window.innerHeight;
+      var p = total > 0 ? clamp(-r.top / total, 0, 1) : 0;
+      api.setProgress(p);
+      if (bar) bar.style.transform = "scaleX(" + p.toFixed(3) + ")";
+      var idx = 0;
+      for (var i = 0; i < bounds.length; i++) if (p >= bounds[i]) idx = i;
+      if (idx !== current) {
+        current = idx;
+        steps.forEach(function (s, i) { s.classList.toggle("is-on", i === idx); s.classList.toggle("is-done", i < idx); });
+      }
+    }
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+  }
+
+  /* ---------- Diagrama de medidas del formulario ---------- */
+  function initDiagram() {
+    var form = $("[data-quote]"); if (!form) return;
+    var aside = $(".quote-aside");
+    var svgs = $$(".diagram svg[data-shape]", aside);
+    var switches = $$(".diagram-switch button", aside);
+    var panels = $$("[data-dims-panel]", form);
+    function setShape(shape) {
+      svgs.forEach(function (s) { s.style.display = s.getAttribute("data-shape") === shape ? "block" : "none"; });
+      switches.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-shape") === shape ? "true" : "false"); });
+      panels.forEach(function (p) { p.hidden = p.getAttribute("data-dims-panel") !== shape; });
+      var r = form.querySelector("input[name='forma'][value='" + shape + "']");
+      if (r) r.checked = true;
+    }
+    switches.forEach(function (b) { b.addEventListener("click", function () { setShape(b.getAttribute("data-shape")); }); });
+    $$("input[name='forma']", form).forEach(function (r) { r.addEventListener("change", function () { setShape(r.value); }); });
+    $$("[data-dim-input]", form).forEach(function (inp) {
+      var key = inp.getAttribute("data-dim-input");
+      var on = function (v) { $$(".diagram [data-dim='" + key + "']", aside).forEach(function (g) { g.classList.toggle("is-on", v); }); };
+      inp.addEventListener("focus", function () { on(true); });
+      inp.addEventListener("blur", function () { on(false); });
+      inp.addEventListener("input", function () {
+        $$(".diagram [data-dim='" + key + "'] .dim-v", aside).forEach(function (t) { t.textContent = inp.value ? inp.value + " mm" : ""; });
+      });
+    });
+    setShape("cilindro");
+  }
+
+  /* ---------- Formulario de cotización ---------- */
+  function initQuote() {
+    $$("[data-quote]").forEach(function (form) {
+      var ok = $(".form-ok", form.parentNode);
+      var sel = form.querySelector("select[name='destino']");
+      var nums = CFG.whatsapp || [];
+      if (sel && !sel.options.length) {
+        nums.forEach(function (n, i) { var o = document.createElement("option"); o.value = i; o.textContent = n.nombre; sel.appendChild(o); });
+        if (nums.length < 2) sel.closest(".field").style.display = "none";
+      }
+      // Preselección desde la URL (?servicio=reacondicionar&tipo=aire)
+      try {
+        var q = new URLSearchParams(location.search);
+        ["servicio", "tipo"].forEach(function (k) {
+          var v = q.get(k); if (!v) return;
+          var r = form.querySelector("input[name='" + k + "'][value='" + v + "']"); if (r) r.checked = true;
+        });
+      } catch (e) {}
+
+      function val(n) { var el = form.elements[n]; if (!el) return ""; if (el.length && !el.tagName) { for (var i = 0; i < el.length; i++) if (el[i].checked) return el[i].value; return ""; } return (el.value || "").trim(); }
+      function label(n) { var el = form.querySelector("input[name='" + n + "']:checked"); return el ? el.getAttribute("data-label") || el.value : ""; }
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var valid = true;
+        $$("[required]", form).forEach(function (inp) {
+          var f = inp.closest(".field"); var bad = !inp.value.trim() || (inp.type === "email" && inp.value && !/^\S+@\S+\.\S+$/.test(inp.value));
+          if (f) f.classList.toggle("is-invalid", bad);
+          if (bad) valid = false;
+        });
+        var forma = val("forma") || "cilindro";
+        var medidas = forma === "panel"
+          ? ["Largo " + (val("largo") || "—"), "Ancho " + (val("ancho") || "—"), "Alto " + (val("alto_panel") || "—")]
+          : ["Ø exterior " + (val("d_ext") || "—"), "Ø interior " + (val("d_int") || "—"), "Altura " + (val("altura") || "—")];
+        var tieneMedidas = forma === "panel" ? (val("largo") || val("ancho")) : (val("d_ext") || val("altura"));
+        if (!tieneMedidas && !val("codigo")) {
+          valid = false;
+          var fm = form.querySelector("[data-need-dims]"); if (fm) fm.classList.add("is-invalid");
+        } else { var fm2 = form.querySelector("[data-need-dims]"); if (fm2) fm2.classList.remove("is-invalid"); }
+        if (!valid) { var first = form.querySelector(".is-invalid input, .is-invalid select, .is-invalid"); if (first && first.scrollIntoView) first.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+
+        var lines = [
+          "Hola Filcar, quiero cotizar un filtro (enviado desde filcar.cl):",
+          "",
+          "• Necesito: " + (label("servicio") || "—"),
+          "• Tipo de filtro: " + (label("tipo") || "—"),
+          "• Código / referencia: " + (val("codigo") || "no lo tengo"),
+          "• Máquina o vehículo: " + (val("equipo") || "—"),
+          "• Forma: " + (forma === "panel" ? "panel / rectangular" : "cilíndrico"),
+          "• Medidas (mm): " + medidas.join(" · "),
+          "• Cantidad: " + (val("cantidad") || "—"),
+          "",
+          "Nombre: " + val("nombre"),
+          val("empresa") ? "Empresa: " + val("empresa") : null,
+          "Teléfono: " + val("telefono"),
+          val("email") ? "Correo: " + val("email") : null,
+          val("comentario") ? "\nComentario: " + val("comentario") : null
+        ].filter(function (l) { return l !== null; });
+        var text = lines.join("\n");
+        var dest = nums[parseInt(val("destino") || "0", 10)] || nums[0];
+        var wa = dest ? waLink(dest.numero, text) : "";
+        var mail = "mailto:" + (CFG.email || "") + "?subject=" + encodeURIComponent("Cotización de filtro — " + val("nombre")) + "&body=" + encodeURIComponent(text);
+
+        // Envío al correo si hay un servicio configurado (ver config.js)
+        if (CFG.formEndpoint) {
+          var data = { subject: "Cotización web — " + val("nombre"), from_name: "Web Filcar", message: text, nombre: val("nombre"), telefono: val("telefono"), email: val("email") };
+          if (CFG.formAccessKey) data.access_key = CFG.formAccessKey;
+          fetch(CFG.formEndpoint, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(data) }).catch(function () {});
+        }
+        if (wa) window.open(wa, "_blank", "noopener");
+        if (ok) {
+          var aw = ok.querySelector("[data-ok-wa]"), am = ok.querySelector("[data-ok-mail]");
+          if (aw) aw.href = wa; if (am) am.href = mail;
+          ok.classList.add("is-on");
+          ok.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+      $$("input, select, textarea", form).forEach(function (i) {
+        i.addEventListener("input", function () { var f = i.closest(".field"); if (f) f.classList.remove("is-invalid"); });
+      });
+    });
+  }
+
+  /* ---------- Stock en bodega ---------- */
+  function parseCSV(txt) {
+    var rows = [], row = [], cur = "", q = false;
+    for (var i = 0; i < txt.length; i++) {
+      var c = txt[i];
+      if (q) { if (c === '"') { if (txt[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(cur); cur = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && txt[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+      else cur += c;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    var head = (rows.shift() || []).map(function (h) { return h.trim().toLowerCase(); });
+    return rows.filter(function (r) { return r.join("").trim(); }).map(function (r) {
+      var o = {}; head.forEach(function (h, i) { o[h] = (r[i] || "").trim(); }); return o;
+    });
+  }
+  /* ---------- Catálogo + pedido por WhatsApp ---------- */
+  var TIPOS = { aire: "Filtro de aire", aceite: "Aceite / hidráulico", separador: "Separador", especial: "Especial" };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function precioNum(p) { var x = parseInt(String(p == null ? "" : p).replace(/\D/g, ""), 10); return isNaN(x) || !x ? 0 : x; }
+  function clp(n) { return "$" + n.toLocaleString("es-CL"); }
+  function itemKey(it) { return (it.codigo || it.nombre).toLowerCase(); }
+
+  var Pedido = (function () {
+    var KEY = "filcar-pedido", list = [];
+    try { list = JSON.parse(localStorage.getItem(KEY) || "[]") || []; } catch (e) { list = []; }
+    var subs = [];
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} subs.forEach(function (f) { f(); }); }
+    return {
+      list: function () { return list; },
+      count: function () { return list.reduce(function (a, x) { return a + x.qty; }, 0); },
+      add: function (it) {
+        var k = itemKey(it), f = list.filter(function (x) { return x.key === k; })[0];
+        if (f) f.qty++; else list.push({ key: k, nombre: it.nombre, codigo: it.codigo || "", precio: precioNum(it.precio), foto: it.foto || "", qty: 1 });
+        save();
+      },
+      set: function (k, q) { list = list.filter(function (x) { if (x.key === k) x.qty = q; return x.qty > 0; }); save(); },
+      clear: function () { list = []; save(); },
+      on: function (f) { subs.push(f); }
+    };
+  })();
+
+  function fotoUrl(f) { return f ? (/^https?:/.test(f) ? f : "assets/img/" + f) : "assets/img/linea-filtros-industriales.webp"; }
+
+  function initPedido() {
+    if (document.querySelector(".pedido-bar")) return;
+    var bar = document.createElement("div");
+    bar.className = "pedido-bar"; bar.hidden = true;
+    bar.innerHTML = '<button type="button" class="pedido-open"><span class="pedido-n">0</span> <span class="pedido-lbl">filtros en tu pedido</span> <b>Ver pedido</b></button>';
+    var panel = document.createElement("aside");
+    panel.className = "pedido-panel"; panel.setAttribute("aria-label", "Tu pedido"); panel.hidden = true;
+    panel.innerHTML = '<div class="pedido-head"><h2>Tu pedido</h2><button type="button" class="pedido-close" aria-label="Cerrar">×</button></div>' +
+      '<ul class="pedido-list"></ul><div class="pedido-foot"><p class="pedido-total"></p>' +
+      '<a class="btn btn--wa pedido-send" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a>' +
+      '<button type="button" class="pedido-clear">Vaciar pedido</button>' +
+      '<p class="note">Te confirmamos stock, precio final y despacho por WhatsApp. No se cobra nada en la web.</p></div>';
+    document.body.appendChild(bar); document.body.appendChild(panel);
+    var listEl = panel.querySelector(".pedido-list");
+    function open(v) { panel.hidden = !v; document.documentElement.classList.toggle("pedido-abierto", !!v); }
+    bar.querySelector(".pedido-open").addEventListener("click", function () { open(true); });
+    panel.querySelector(".pedido-close").addEventListener("click", function () { open(false); });
+    panel.querySelector(".pedido-clear").addEventListener("click", function () { Pedido.clear(); open(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") open(false); });
+    listEl.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-q]"); if (!b) return;
+      var it = Pedido.list().filter(function (x) { return x.key === b.getAttribute("data-k"); })[0]; if (!it) return;
+      Pedido.set(it.key, it.qty + parseInt(b.getAttribute("data-q"), 10));
+    });
+    function render() {
+      var l = Pedido.list(), n = Pedido.count();
+      bar.hidden = !n; document.documentElement.classList.toggle("hay-pedido", !!n);
+      bar.querySelector(".pedido-n").textContent = n;
+      bar.querySelector(".pedido-lbl").textContent = n === 1 ? "filtro en tu pedido" : "filtros en tu pedido";
+      if (!n) { open(false); }
+      listEl.innerHTML = l.map(function (x) {
+        return '<li><img src="' + esc(fotoUrl(x.foto)) + '" alt="" width="64" height="64"><div><b>' + esc(x.nombre) + '</b>' +
+          (x.codigo ? '<small>Cód. ' + esc(x.codigo) + '</small>' : '') +
+          '<small>' + (x.precio ? clp(x.precio * x.qty) + ' c/IVA' : 'Precio a consultar') + '</small></div>' +
+          '<div class="qty"><button type="button" data-q="-1" data-k="' + esc(x.key) + '" aria-label="Quitar uno">−</button><span>' + x.qty + '</span><button type="button" data-q="1" data-k="' + esc(x.key) + '" aria-label="Agregar uno">+</button></div></li>';
+      }).join("");
+      var conPrecio = l.filter(function (x) { return x.precio; }), total = conPrecio.reduce(function (a, x) { return a + x.precio * x.qty; }, 0);
+      panel.querySelector(".pedido-total").innerHTML = total ? "Total referencial: <b>" + clp(total) + "</b> c/IVA" + (conPrecio.length < l.length ? " + productos a consultar" : "") : "";
+      var lines = ["Hola Filcar, quiero cotizar este pedido:", ""].concat(l.map(function (x) {
+        return "• " + x.qty + " × " + x.nombre + (x.codigo ? " (cód. " + x.codigo + ")" : "") + (x.precio ? " — " + clp(x.precio) + " c/u" : "");
+      }));
+      if (total) lines.push("", "Total referencial: " + clp(total) + " c/IVA");
+      lines.push("", "¿Me confirman stock y despacho?");
+      var num = (CFG.whatsapp && CFG.whatsapp[0]) ? CFG.whatsapp[0].numero : "";
+      panel.querySelector(".pedido-send").href = waLink(num, lines.join("\n"));
+    }
+    Pedido.on(render); render();
+  }
+
+  function initStock() {
+    var grids = $$("[data-stock]"); if (!grids.length) return;
+    initPedido();
+    var search = $("[data-stock-search]"), filters = $$("input[name='stock-tipo']");
+    var items = ((window.__STOCK__ || {}).items || []).slice();
+    var q = new URLSearchParams(location.search).get("tipo");
+    if (q) filters.forEach(function (f) { f.checked = f.value === q; });
+    function card(it, i) {
+      var st = (it.stock || "consultar").toLowerCase();
+      var stTxt = st === "disponible" ? "En bodega" : st === "pocas" ? "Pocas unidades" : "";
+      var p = precioNum(it.precio);
+      return '<article class="stock-card">' +
+        '<div class="ph"><img src="' + esc(fotoUrl(it.foto)) + '" alt="' + esc(it.nombre) + '" loading="lazy" width="300" height="300"></div>' +
+        '<div class="body"><span class="brand">' + esc(it.fabricante || it.marca || "Filcar") + (stTxt ? ' · <i class="avail ' + st + '">' + stTxt + '</i>' : '') + '</span>' +
+        (it.codigo ? '<span class="cod">Cód. Filcar: ' + esc(it.codigo) + '</span>' : '') +
+        '<h3>' + esc(it.nombre) + '</h3>' +
+        '<span class="meta">' + esc([TIPOS[it.tipo] || it.tipo, it.aplicacion].filter(Boolean).join(" · ")) + '</span>' +
+        '<span class="price">' + (p ? clp(p) + ' <small>c/IVA</small>' : '<span class="ask">Precio a consultar</span>') + '</span>' +
+        '<button type="button" class="btn btn--blue add" data-add="' + i + '">Agregar</button>' +
+        '</div></article>';
+    }
+    function render() {
+      var term = (search && search.value || "").toLowerCase().trim();
+      var tipoSel = (filters.filter(function (f) { return f.checked; })[0] || {}).value || "todos";
+      grids.forEach(function (grid) {
+        var fixed = grid.getAttribute("data-stock-tipo");
+        var tipo = fixed || tipoSel;
+        var html = items.map(function (it, i) {
+          if (tipo !== "todos" && it.tipo !== tipo) return "";
+          if (!fixed && term && [it.nombre, it.codigo, it.aplicacion, it.tipo, it.fabricante, it.marca].join(" ").toLowerCase().indexOf(term) < 0) return "";
+          return card(it, i);
+        }).join("");
+        grid.innerHTML = html || '<div class="stock-empty">No encontramos ese filtro en la lista. Escríbenos con el código o las medidas: lo más probable es que lo tengamos o lo fabriquemos.</div>';
+      });
+    }
+    grids.forEach(function (grid) {
+      grid.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-add]"); if (!b) return;
+        Pedido.add(items[+b.getAttribute("data-add")]);
+        b.textContent = "Agregado ✓"; b.classList.add("is-added");
+        setTimeout(function () { b.textContent = "Agregar"; b.classList.remove("is-added"); }, 1400);
+      });
+    });
+    if (search) search.addEventListener("input", render);
+    filters.forEach(function (f) { f.addEventListener("change", render); });
+    render();
+    if (CFG.stockCsvUrl && location.protocol.indexOf("http") === 0) {
+      fetch(CFG.stockCsvUrl, { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+        var rows = parseCSV(t); if (rows.length) { items = rows; render(); }
+      }).catch(function () {});
+    }
+  }
+
+  /* ---------- Año del pie ---------- */
+  function initYear() { $$("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); }); }
+
+  function boot() {
+    safe(initHeader, "header");
+    safe(initNav, "nav");
+    safe(initProgress, "progress");
+    safe(initReveal, "reveal");
+    safe(initCount, "count");
+    safe(initTilt, "tilt");
+    safe(initMagnetic, "magnetic");
+    safe(initHero3D, "hero3d");
+    safe(initStory, "story");
+    safe(initDiagram, "diagram");
+    safe(initQuote, "quote");
+    safe(initStock, "stock");
+    safe(initYear, "year");
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
