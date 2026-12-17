@@ -805,3 +805,19 @@ h2 { font-size: clamp(1.8rem, 3.4vw, 2.8rem); }
 .stock-card .ph { position: relative; display: block; aspect-ratio: 1 / 1; overflow: hidden; }
 .stock-card .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 8%; }
 .stock-card .tipo { font-size: .78rem; color: var(--muted); }
+
+/* =========================================================================
+   TELÉFONO — coherencia con el PC
+   ========================================================================= */
+/* Nada puede ensanchar la página (evita que el teléfono la achique) */
+html, body { overflow-x: clip; max-width: 100%; }
+@media (max-width: 1060px) {
+  /* el desenfoque de la cabecera atrapaba al menú: cabecera sólida en móvil */
+  .site-header { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--paper); }
+  .site-header .brand, .site-header .menu-toggle { position: relative; z-index: 2; }
+  .nav {
+    inset: 0; z-index: 1; padding-top: calc(var(--header-h) + 18px);
+    visibility: hidden; transition: transform .35s var(--ease-out), visibility 0s linear .35s;
+  }
+  .nav-open .nav { visibility: visible; transition: transform .35s var(--ease-out), visibility 0s; }
+}
