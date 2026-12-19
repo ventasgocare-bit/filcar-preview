@@ -298,9 +298,10 @@
     return {
       list: function () { return list; },
       count: function () { return list.reduce(function (a, x) { return a + x.qty; }, 0); },
-      add: function (it) {
+      add: function (it, n) {
+        n = Math.max(1, parseInt(n, 10) || 1);
         var k = itemKey(it), f = list.filter(function (x) { return x.key === k; })[0];
-        if (f) f.qty++; else list.push({ key: k, nombre: it.nombre, codigo: it.codigo || "", precio: precioNum(it.precio), foto: it.foto || "", qty: 1 });
+        if (f) f.qty += n; else list.push({ key: k, nombre: it.nombre, codigo: it.codigo || "", precio: precioNum(it.precio), foto: it.foto || "", qty: n });
         save();
       },
       set: function (k, q) { list = list.filter(function (x) { if (x.key === k) x.qty = q; return x.qty > 0; }); save(); },
@@ -324,6 +325,12 @@
       '<button type="button" class="pedido-clear">Vaciar pedido</button>' +
       '<p class="note">Te confirmamos stock, precio final y despacho por WhatsApp. No se cobra nada en la web.</p></div>';
     document.body.appendChild(bar); document.body.appendChild(panel);
+    var hb = document.createElement("button");
+    hb.type = "button"; hb.className = "pedido-header"; hb.setAttribute("aria-label", "Ver tu pedido");
+    hb.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><span class="pedido-hn">0</span>';
+    var tog = document.querySelector(".site-header .menu-toggle");
+    if (tog) tog.parentNode.insertBefore(hb, tog);
+    hb.addEventListener("click", function () { open(true); });
     var listEl = panel.querySelector(".pedido-list");
     function open(v) { panel.hidden = !v; document.documentElement.classList.toggle("pedido-abierto", !!v); }
     bar.querySelector(".pedido-open").addEventListener("click", function () { open(true); });
@@ -339,9 +346,11 @@
       var l = Pedido.list(), n = Pedido.count();
       bar.hidden = !n; document.documentElement.classList.toggle("hay-pedido", !!n);
       bar.querySelector(".pedido-n").textContent = n;
+      hb.querySelector(".pedido-hn").textContent = n; hb.classList.toggle("has", !!n);
+      bar.hidden = !n || !document.querySelector("[data-stock]");
       bar.querySelector(".pedido-lbl").textContent = n === 1 ? "filtro en tu pedido" : "filtros en tu pedido";
-      if (!n) { open(false); }
-      listEl.innerHTML = l.map(function (x) {
+      if (!n) { listEl.innerHTML = '<li class="pedido-vacio">Tu pedido está vacío. Agrega filtros desde el <a href="stock.html">catálogo</a>.</li>'; }
+      if (n) listEl.innerHTML = l.map(function (x) {
         return '<li><img src="' + esc(fotoUrl(x.foto)) + '" alt="" width="64" height="64"><div><b>' + esc(x.nombre) + '</b>' +
           (x.codigo ? '<small>Cód. ' + esc(x.codigo) + '</small>' : '') +
           '<small>' + (x.precio ? clp(x.precio * x.qty) + ' c/IVA' : 'Precio a consultar') + '</small></div>' +
@@ -371,15 +380,49 @@
       var st = (it.stock || "consultar").toLowerCase();
       var stTxt = st === "disponible" ? "En bodega" : st === "pocas" ? "Pocas unidades" : "";
       var p = precioNum(it.precio);
-      return '<article class="stock-card">' +
-        '<div class="ph"><img src="' + esc(fotoUrl(it.foto)) + '" alt="' + esc(it.nombre) + '" loading="lazy" width="300" height="300"></div>' +
+      var agotado = st === "agotado";
+      return '<article class="stock-card' + (agotado ? ' is-agotado' : '') + '">' +
+        '<button type="button" class="ph" data-quick="' + i + '" aria-label="Vista rápida: ' + esc(it.nombre) + '"><img src="' + esc(fotoUrl(it.foto)) + '" alt="' + esc(it.nombre) + '" loading="lazy" width="300" height="300"><span class="quick">Vista rápida</span></button>' +
         '<div class="body"><span class="brand">' + esc(it.fabricante || it.marca || "Filcar") + (stTxt ? ' · <i class="avail ' + st + '">' + stTxt + '</i>' : '') + '</span>' +
-        (it.codigo ? '<span class="cod">Cód. Filcar: ' + esc(it.codigo) + '</span>' : '') +
+        (it.codigo ? '<span class="cod">Cód. ' + esc(it.codigo) + '</span>' : '') +
         '<h3>' + esc(it.nombre) + '</h3>' +
         '<span class="meta">' + esc([TIPOS[it.tipo] || it.tipo, it.aplicacion].filter(Boolean).join(" · ")) + '</span>' +
         '<span class="price">' + (p ? clp(p) + ' <small>c/IVA</small>' : '<span class="ask">Precio a consultar</span>') + '</span>' +
-        '<button type="button" class="btn btn--blue add" data-add="' + i + '">Agregar</button>' +
+        (agotado ? '<button type="button" class="btn add is-off" disabled>Agotado</button>' :
+          '<div class="qtyrow"><div class="qty"><button type="button" data-step="-1" aria-label="Menos">−</button><input type="number" min="1" value="1" aria-label="Cantidad" inputmode="numeric"><button type="button" data-step="1" aria-label="Más">+</button></div></div>' +
+          '<button type="button" class="btn btn--blue add" data-add="' + i + '">Agregar al pedido</button>') +
         '</div></article>';
+    }
+    var qd;
+    function quick(it, i) {
+      if (!qd) {
+        qd = document.createElement("div"); qd.className = "quick-view"; qd.hidden = true;
+        qd.innerHTML = '<div class="qv-box" role="dialog" aria-modal="true"><button type="button" class="qv-close" aria-label="Cerrar">×</button><div class="qv-body"></div></div>';
+        document.body.appendChild(qd);
+        qd.addEventListener("click", function (e) { if (e.target === qd || e.target.closest(".qv-close")) { qd.hidden = true; document.documentElement.classList.remove("qv-open"); } });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape" && qd) { qd.hidden = true; document.documentElement.classList.remove("qv-open"); } });
+        qd.addEventListener("click", function (e) {
+          var st = e.target.closest("[data-step]");
+          if (st) { var inp = qd.querySelector(".qty input"); inp.value = Math.max(1, (parseInt(inp.value, 10) || 1) + parseInt(st.getAttribute("data-step"), 10)); }
+          var b = e.target.closest("[data-qadd]");
+          if (b) { Pedido.add(items[+b.getAttribute("data-qadd")], qd.querySelector(".qty input").value); b.textContent = "Agregado ✓"; setTimeout(function () { qd.hidden = true; document.documentElement.classList.remove("qv-open"); }, 700); }
+        });
+      }
+      var p = precioNum(it.precio), st = (it.stock || "consultar").toLowerCase(), agotado = st === "agotado";
+      var stTxt = st === "disponible" ? "En bodega" : st === "pocas" ? "Pocas unidades" : agotado ? "Agotado" : "Consultar disponibilidad";
+      var num = (CFG.whatsapp && CFG.whatsapp[0]) ? CFG.whatsapp[0].numero : "";
+      qd.querySelector(".qv-body").innerHTML =
+        '<div class="qv-img"><img src="' + esc(fotoUrl(it.foto)) + '" alt="' + esc(it.nombre) + '"></div>' +
+        '<div class="qv-info"><span class="brand">' + esc(it.fabricante || it.marca || "Filcar") + '</span>' +
+        '<h3>' + esc(it.nombre) + '</h3>' +
+        (it.codigo ? '<p class="cod">Código: <b>' + esc(it.codigo) + '</b></p>' : '') +
+        '<dl><dt>Tipo</dt><dd>' + esc(TIPOS[it.tipo] || it.tipo || "—") + '</dd>' + (it.aplicacion ? '<dt>Aplicación</dt><dd>' + esc(it.aplicacion) + '</dd>' : '') + '<dt>Disponibilidad</dt><dd>' + stTxt + '</dd></dl>' +
+        '<p class="price">' + (p ? clp(p) + ' <small>IVA incluido</small>' : '<span class="ask">Precio a consultar</span>') + '</p>' +
+        (agotado ? '<button type="button" class="btn add is-off" disabled>Agotado</button>' :
+          '<div class="qtyrow"><div class="qty"><button type="button" data-step="-1" aria-label="Menos">−</button><input type="number" min="1" value="1" aria-label="Cantidad"><button type="button" data-step="1" aria-label="Más">+</button></div>' +
+          '<button type="button" class="btn btn--blue add" data-qadd="' + i + '">Agregar al pedido</button></div>') +
+        '<a class="qv-wa" target="_blank" rel="noopener" href="' + esc(waLink(num, "Hola Filcar, consulto por: " + it.nombre + (it.codigo ? " (cód. " + it.codigo + ")" : ""))) + '">Consultar por WhatsApp</a></div>';
+      qd.hidden = false; document.documentElement.classList.add("qv-open");
     }
     function render() {
       var term = (search && search.value || "").toLowerCase().trim();
@@ -397,10 +440,16 @@
     }
     grids.forEach(function (grid) {
       grid.addEventListener("click", function (e) {
+        var st = e.target.closest("[data-step]");
+        if (st) { var inp = st.parentNode.querySelector("input"); inp.value = Math.max(1, (parseInt(inp.value, 10) || 1) + parseInt(st.getAttribute("data-step"), 10)); return; }
+        var qv = e.target.closest("[data-quick]");
+        if (qv) { quick(items[+qv.getAttribute("data-quick")], +qv.getAttribute("data-quick")); return; }
         var b = e.target.closest("[data-add]"); if (!b) return;
-        Pedido.add(items[+b.getAttribute("data-add")]);
+        var qi = b.closest(".stock-card").querySelector(".qty input");
+        Pedido.add(items[+b.getAttribute("data-add")], qi ? qi.value : 1);
+        if (qi) qi.value = 1;
         b.textContent = "Agregado ✓"; b.classList.add("is-added");
-        setTimeout(function () { b.textContent = "Agregar"; b.classList.remove("is-added"); }, 1400);
+        setTimeout(function () { b.textContent = "Agregar al pedido"; b.classList.remove("is-added"); }, 1400);
       });
     });
     if (search) search.addEventListener("input", render);
@@ -429,6 +478,7 @@
     safe(initDiagram, "diagram");
     safe(initQuote, "quote");
     safe(initStock, "stock");
+    safe(initPedido, "pedido");
     safe(initYear, "year");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

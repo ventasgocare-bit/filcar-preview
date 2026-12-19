@@ -821,3 +821,63 @@ html, body { overflow-x: clip; max-width: 100%; }
   }
   .nav-open .nav { visibility: visible; transition: transform .35s var(--ease-out), visibility 0s; }
 }
+
+/* =========================================================================
+   CATÁLOGO v2 — estilo tienda (referencia del dueño: jfservice.cl)
+   ========================================================================= */
+.stock-grid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 14px; }
+.stock-card .ph { border: 0; padding: 0; cursor: zoom-in; width: 100%; font: inherit; }
+.stock-card .ph .quick { position: absolute; left: 50%; bottom: 10px; transform: translate(-50%, 8px); opacity: 0; background: rgba(13,18,48,.85); color: #fff; font-size: .74rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; transition: opacity .25s, transform .25s; white-space: nowrap; }
+.stock-card:hover .ph .quick, .stock-card .ph:focus-visible .quick { opacity: 1; transform: translate(-50%, 0); }
+.stock-card .body { padding: 2px 14px 14px; text-align: center; align-items: center; }
+.stock-card .brand { font-size: .76rem; }
+.stock-card h3 { font-size: .9rem; font-weight: 600; text-transform: uppercase; letter-spacing: .01em; line-height: 1.3; }
+.stock-card .cod { font-weight: 700; color: var(--ink-2); }
+.stock-card .meta { font-size: .76rem; }
+.stock-card .price { margin: 8px 0 2px; }
+.stock-card .price small { display: block; font-size: .7rem; color: var(--muted); font-weight: 500; }
+.qtyrow { display: flex; justify-content: center; gap: 8px; margin: 8px 0 10px; width: 100%; }
+.qty { display: inline-flex; align-items: center; border: 1px solid #d4d2ca; border-radius: 6px; background: #fff; }
+.qty button { background: none; border: 0; width: 34px; height: 34px; font-size: 1.1rem; cursor: pointer; color: var(--ink); }
+.qty input { width: 40px; border: 0; text-align: center; font: inherit; font-weight: 700; -moz-appearance: textfield; background: transparent; }
+.qty input::-webkit-outer-spin-button, .qty input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stock-card .add { border-radius: 6px; text-transform: none; letter-spacing: 0; font-size: .88rem; }
+.stock-card .add.is-off, .quick-view .add.is-off { --bg: #b9b8b2; cursor: not-allowed; width: 100%; justify-content: center; border-radius: 6px; margin-top: 10px; }
+.stock-card.is-agotado .ph img { opacity: .55; filter: grayscale(.4); }
+@media (max-width: 560px) {
+  .stock-card h3 { font-size: .8rem; }
+  .qty button { width: 28px; height: 30px; }
+  .qty input { width: 28px; }
+}
+
+/* Ícono de pedido en la cabecera */
+.pedido-header { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--ink); cursor: pointer; margin-left: 4px; }
+.pedido-header .pedido-hn { position: absolute; top: 3px; right: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--red); color: #fff; font-size: .7rem; font-weight: 800; display: grid; place-items: center; transform: scale(0); transition: transform .25s var(--ease-out); }
+.pedido-header.has .pedido-hn { transform: scale(1); }
+@media (max-width: 1060px) { .pedido-header { position: relative; z-index: 2; margin-left: auto; margin-right: 4px; } }
+.pedido-vacio { list-style: none; padding: 30px 0; color: var(--muted); }
+
+/* Vista rápida */
+.quick-view { position: fixed; inset: 0; z-index: 90; background: rgba(13,18,48,.55); display: grid; place-items: center; padding: 16px; }
+.quick-view[hidden] { display: none; }
+.qv-open body { overflow: hidden; }
+.qv-box { position: relative; background: #fff; border-radius: 12px; width: min(900px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.qv-close { position: absolute; top: 8px; right: 12px; border: 0; background: none; font-size: 2rem; line-height: 1; cursor: pointer; z-index: 2; color: var(--ink); }
+.qv-body { display: grid; grid-template-columns: 1.1fr 1fr; }
+.qv-img { background: #fff; display: grid; place-items: center; padding: 30px; }
+.qv-img img { width: 100%; max-height: 460px; object-fit: contain; }
+.qv-info { padding: 40px 34px 30px; display: flex; flex-direction: column; gap: 8px; }
+.qv-info .brand { font-weight: 800; color: var(--blue); font-size: .85rem; text-transform: uppercase; }
+.qv-info h3 { font-size: 1.5rem; margin: 0; }
+.qv-info .cod { margin: 0; color: var(--ink-2); }
+.qv-info dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 10px 0; font-size: .92rem; }
+.qv-info dt { color: var(--muted); }
+.qv-info dd { margin: 0; }
+.qv-info .price { font-size: 1.7rem; font-weight: 800; color: var(--blue); margin: 6px 0; }
+.qv-info .price small { font-size: .8rem; color: var(--muted); font-weight: 500; }
+.qv-info .qtyrow { justify-content: flex-start; margin: 4px 0; }
+.qv-info .add { border-radius: 6px; }
+.qv-wa { margin-top: 8px; color: var(--wa); font-weight: 700; }
+@media (max-width: 700px) { .qv-body { grid-template-columns: 1fr; } .qv-img { padding: 20px 20px 0; } .qv-img img { max-height: 280px; } .qv-info { padding: 16px 20px 24px; } }
+.stock-card .price { margin-top: auto; padding-top: 8px; }
+.stock-card .add { margin-top: 0; width: 100%; justify-content: center; }

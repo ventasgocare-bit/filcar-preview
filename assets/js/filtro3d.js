@@ -153,7 +153,10 @@
     if (el.querySelector("canvas")) return null; // montaje idempotente
 
     var mode = opts.mode || "hero";
-    var H = 1.75, R = 1.15, RI = 0.93;
+    // Portada: kit real de Filcar (primario + secundario, tapas de poliuretano).
+    // Historia de reacondicionamiento: filtro de tapas metálicas.
+    var kit = mode !== "story";
+    var H = kit ? 2.45 : 1.75, R = kit ? 1.0 : 1.15, RI = kit ? 0.74 : 0.93;
     var IMG = (opts.imgBase || "assets/img/"), VER = "?v=" + (opts.ver || (window.__FILCAR__ && window.__FILCAR__.version) || "1");
 
     var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -184,23 +187,29 @@
     // Materiales
     var metalClean = new THREE.Color("#c9ced6"), metalDirty = new THREE.Color("#6f5b45");
     var brushed = brushedTex();
-    var capMat = new THREE.MeshStandardMaterial({ color: metalClean.clone(), metalness: 1, roughness: 0.32, roughnessMap: brushed });
-    var meshClean = new THREE.Color("#8d8f93");
+    var capMat = kit
+      ? new THREE.MeshStandardMaterial({ color: new THREE.Color("#141519"), metalness: 0, roughness: 0.5 })
+      : new THREE.MeshStandardMaterial({ color: metalClean.clone(), metalness: 1, roughness: 0.32, roughnessMap: brushed });
+    var meshClean = new THREE.Color(kit ? "#2f3136" : "#8d8f93");
     var meshMat = new THREE.MeshStandardMaterial({ color: meshClean.clone(), metalness: 0.95, roughness: 0.3, alphaMap: diamondAlpha(), alphaTest: 0.5, side: THREE.DoubleSide });
     var tubeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#b9bec9"), metalness: 0.8, roughness: 0.4, alphaMap: perforatedAlpha(), alphaTest: 0.5, side: THREE.DoubleSide });
     var ptex = paperTex(); ptex.colorSpace = THREE.SRGBColorSpace;
-    var paperNew = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f0a04a"), map: ptex, bumpMap: ptex, bumpScale: 0.6, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 });
+    var paperNew = new THREE.MeshStandardMaterial({ color: new THREE.Color(kit ? "#f3ead8" : "#f0a04a"), map: ptex, bumpMap: ptex, bumpScale: 0.6, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 });
     var paperOld = new THREE.MeshStandardMaterial({ color: new THREE.Color("#4a3c30"), roughness: 0.95, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 });
     var gasketMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#1a1b20"), roughness: 0.75, metalness: 0 });
 
     // Piezas
-    var capGeo = capGeometry(RI - 0.06, R + 0.1);
+    function lathe(pts) { var p = pts.map(function (v) { return new THREE.Vector2(v[0], v[1]); }); p.push(p[0].clone()); return new THREE.LatheGeometry(p, 120); }
+    function puTop(ri, ro, cr) { return lathe([[cr, -0.04], [cr, 0.22], [cr + 0.03, 0.25], [cr + 0.13, 0.25], [cr + 0.16, 0.22], [cr + 0.16, 0.15], [ro - 0.05, 0.14], [ro, 0.09], [ro, -0.2], [ro - 0.06, -0.22], [ro - 0.06, -0.04]]); }
+    function puBot(ri, ro) { return lathe([[ri - 0.1, 0.03], [ri - 0.1, -0.10], [ro - 0.03, -0.13], [ro, -0.09], [ro, 0.18], [ro - 0.06, 0.20], [ro - 0.06, 0.03]]); }
+    var capGeo = kit ? null : capGeometry(RI - 0.06, R + 0.1);
     var capTop = new THREE.Group();
-    var capTopMesh = new THREE.Mesh(capGeo, capMat); capTop.add(capTopMesh);
+    var capTopMesh = new THREE.Mesh(kit ? puTop(RI, R + 0.1, 0.62) : capGeo, capMat); capTop.add(capTopMesh);
     var gasket = new THREE.Mesh(new THREE.TorusGeometry((RI + R) / 2 + 0.02, 0.075, 16, 120), gasketMat);
     gasket.rotation.x = Math.PI / 2; gasket.position.y = 0.07; capTop.add(gasket);
     var capBot = new THREE.Group();
-    var capBotMesh = new THREE.Mesh(capGeo, capMat); capBotMesh.rotation.x = Math.PI; capBot.add(capBotMesh);
+    var capBotMesh = new THREE.Mesh(kit ? puBot(RI, R + 0.1) : capGeo, capMat); if (!kit) capBotMesh.rotation.x = Math.PI; capBot.add(capBotMesh);
+    if (kit) gasket.visible = false;
 
     var outer = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.055, R + 0.055, H, 96, 1, true), meshMat);
     var tube = new THREE.Mesh(new THREE.CylinderGeometry(RI - 0.02, RI - 0.02, H, 64, 1, true), tubeMat);
@@ -208,7 +217,7 @@
     var mediaNew = new THREE.Mesh(pleatGeo, paperNew);
     var mediaOld = new THREE.Mesh(pleatGeo, paperOld);
 
-    [capTop, capBot].forEach(function (c, k) {
+    if (!kit) [capTop, capBot].forEach(function (c, k) {
       var lip = new THREE.Mesh(new THREE.TorusGeometry(R + 0.1, 0.022, 10, 120), capMat);
       lip.rotation.x = Math.PI / 2; lip.position.y = k ? 0.27 : -0.27; c.add(lip);
     });
@@ -218,19 +227,35 @@
       t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(rx, 1); t.anisotropy = 8;
       return t;
     }
-    var skinMat = new THREE.MeshStandardMaterial({ map: photoTex("textura-filtro-cuerpo.webp", 7), roughness: 0.62, metalness: 0.05, transparent: true });
+    var skinMat = new THREE.MeshStandardMaterial({ map: photoTex(kit ? "textura-kit-primario.webp" : "textura-filtro-cuerpo.webp", kit ? 6 : 7), roughness: 0.62, metalness: 0.05, transparent: true });
     var skin = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.06, R + 0.06, H - 0.02, 128, 1, true), skinMat);
     var capSkinMat = new THREE.MeshStandardMaterial({ map: photoTex("textura-filtro-tapa.webp", 9), roughness: 0.3, metalness: 0.55 });
-    [capTop, capBot].forEach(function (c, k) {
+    if (!kit) [capTop, capBot].forEach(function (c, k) {
       var band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.103, R + 0.103, 0.27, 128, 1, true), capSkinMat);
       band.position.y = k ? 0.135 : -0.135; c.add(band);
     });
     outer.add(skin);
     filter.add(capTop, capBot, outer, tube, mediaNew, mediaOld);
+    var sec = null;
+    if (kit) {
+      var SR = 0.52, SH = 2.2;
+      sec = new THREE.Group();
+      var blue = new THREE.Mesh(new THREE.CylinderGeometry(SR, SR, SH, 96, 1, true), new THREE.MeshStandardMaterial({ map: photoTex("textura-kit-secundario.webp", 4), color: new THREE.Color("#b4bade"), roughness: 0.95, metalness: 0 }));
+      var sTop = new THREE.Mesh(lathe([[0.32, -0.04], [0.32, 0.16], [SR + 0.05, 0.16], [SR + 0.08, 0.12], [SR + 0.08, -0.12], [SR + 0.02, -0.14], [SR + 0.02, -0.04]]), capMat);
+      sTop.position.y = SH / 2;
+      var sBot = new THREE.Mesh(lathe([[0.3, 0.04], [0.3, -0.08], [SR + 0.05, -0.1], [SR + 0.06, -0.06], [SR + 0.06, 0.1], [SR + 0.01, 0.12], [SR + 0.01, 0.04]]), capMat);
+      sBot.position.y = -SH / 2;
+      var sIn = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, SH, 48, 1, true), new THREE.MeshStandardMaterial({ color: "#0d0e12", side: THREE.BackSide, roughness: 1 }));
+      sec.add(blue, sTop, sBot, sIn);
+      sec.position.set(1.62, -(H - SH) / 2 - 0.02, 0.15);
+      sec.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      root.add(sec);
+      filter.position.x = -0.55;
+    }
     filter.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     if (mode !== "story") {
       var ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.22 }));
-      ground.rotation.x = -Math.PI / 2; ground.position.y = -H / 2 - 0.05; ground.receiveShadow = true; root.add(ground);
+      ground.rotation.x = -Math.PI / 2; ground.position.y = -H / 2 - (kit ? 0.12 : 0.05); ground.receiveShadow = true; root.add(ground);
     }
     var baseTop = H / 2 + 0.02, baseBot = -H / 2 - 0.02;
 
@@ -251,7 +276,7 @@
     }
 
     var state = { p: 0, explode: 0, explodeTarget: 0, mx: 0, my: 0, tx: 0, ty: 0, spin: 0 };
-    var halfW = story ? 3.2 : 1.75, halfH = story ? 2.45 : 1.75;
+    var halfW = story ? 3.2 : 2.25, halfH = story ? 2.45 : 2.2;
 
     function resize() {
       var w = el.clientWidth || 1, h = el.clientHeight || 1;
@@ -325,10 +350,11 @@
       state.explode += (state.explodeTarget - state.explode) * 0.08;
       var ex = state.explode;
       setSkin(1 - clamp(ex * 3, 0, 1));
-      capTop.position.y = baseTop + ex * 0.7;
-      capBot.position.y = baseBot - ex * 0.55;
+      capTop.position.y = baseTop + ex * (kit ? 0.42 : 0.7);
+      capBot.position.y = baseBot - ex * (kit ? 0.3 : 0.55);
       outer.position.y = ex * 0.05;
       outer.scale.set(1 + ex * 0.22, 1, 1 + ex * 0.22);
+      if (sec) { sec.position.x = 1.62 + ex * 0.45; }
     }
 
     function setSkin(a) { skinMat.opacity = a; skin.visible = a > 0.01; skinMat.depthWrite = a > 0.99; meshMat.visible = a < 0.99 ? true : false; mediaNew.visible = story ? mediaNew.visible : true; }
@@ -347,6 +373,7 @@
         mediaOld.rotation.y = state.spin;
       } else {
         filter.rotation.y = state.spin + state.tx * 0.6;
+        if (sec) sec.rotation.y = state.spin * 0.8 + state.tx * 0.6;
       }
       root.rotation.x = 0.32 + state.ty * 0.18;
       if (story) applyStory(state.p); else {
