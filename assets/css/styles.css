@@ -935,3 +935,14 @@ h1, h2, h3, .hero h1, .page-hero h1, .section-head h2, .cta-band h2, .story h2, 
   .lead { font-size: 1rem; }
 }
 @media (min-width: 1061px) { .hero > .wrap { grid-template-columns: 1fr 1fr !important; } .hero h1 { max-width: 16ch; } }
+
+/* Sectores — lista sobria, sin números ni acentos de color */
+.sector-list { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 48px; margin: 0; border-top: 1px solid #dcdad3; }
+.sector-list > div { padding: 22px 0; border-bottom: 1px solid #dcdad3; }
+.sector-list dt { font-weight: 700; color: var(--ink); font-size: 1.02rem; margin-bottom: 4px; }
+.sector-list dd { margin: 0; color: var(--muted); font-size: .95rem; line-height: 1.55; }
+.sector-list + .note { margin-top: 16px; font-size: .8rem; }
+@media (max-width: 700px) { .sector-list { grid-template-columns: 1fr; } }
+/* Pasos: numeración discreta en vez de números rojos gigantes */
+.steps li::before { font-size: .8rem !important; color: var(--muted) !important; font-family: var(--f-body) !important; font-weight: 600 !important; letter-spacing: .06em; margin-bottom: 10px !important; line-height: 1 !important; }
+.steps li { border-top: 1px solid #dcdad3; padding-top: 18px; }
