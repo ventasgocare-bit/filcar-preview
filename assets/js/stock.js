@@ -35,10 +35,10 @@
       {nombre: "Filtros de aceite roscados",fabricante: "",tipo: "aceite",codigo: "",aplicacion: "Equipos hidráulicos",precio: "",stock: "consultar",foto: "filtros-de-aceite-roscados.webp"},
       {nombre: "Separador aire-aceite para compresor",fabricante: "",tipo: "separador",codigo: "",aplicacion: "Compresores de tornillo",precio: "",stock: "consultar",foto: "filtro-separador-aire-aceite.webp"},
       {nombre: "Separador aire-aceite de tubo",fabricante: "",tipo: "separador",codigo: "",aplicacion: "Compresores",precio: "",stock: "consultar",foto: "filtro-separador.webp"},
-      {nombre: "Separador agua-combustible",fabricante: "",tipo: "separador",codigo: "",aplicacion: "Motores diésel",precio: "",stock: "consultar",foto: "filtros-para-combustible.webp"},
-      {nombre: "Filtro de panel para barredora",fabricante: "",tipo: "especial",codigo: "",aplicacion: "Barredoras",precio: "",stock: "consultar",foto: "filtros-para-barredoras.webp"},
+      {nombre: "Separador agua-combustible",fabricante: "",tipo: "separador",codigo: "",aplicacion: "Motores diésel",precio: "",stock: "consultar",foto: "filtros-de-aceite-roscados.webp"},
+      {nombre: "Filtro de panel para barredora",fabricante: "",tipo: "especial",codigo: "",aplicacion: "Barredoras",precio: "",stock: "consultar",foto: "filtros-de-aire-malla-negra.webp"},
       {nombre: "Filtro para compresor",fabricante: "",tipo: "especial",codigo: "",aplicacion: "Compresores",precio: "",stock: "consultar",foto: "filtros-para-compresores.webp"},
-      {nombre: "Filtro para gas",fabricante: "",tipo: "especial",codigo: "",aplicacion: "Líneas de gas",precio: "",stock: "consultar",foto: "filtro-para-gas.webp"}
+      {nombre: "Filtro para gas",fabricante: "",tipo: "especial",codigo: "",aplicacion: "Líneas de gas",precio: "",stock: "consultar",foto: "filtros-de-aceite-pequenos.webp"}
     ]
   };
 })();
