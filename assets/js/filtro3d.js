@@ -402,11 +402,11 @@
         state.mx = (e.clientX / window.innerWidth - .5) * 2;
         state.my = (e.clientY / window.innerHeight - .5) * 2;
       }, { passive: true });
-      if (!story) {
+      if (!story && opts.abrir) {
         hoverHost.addEventListener("pointerenter", function () { state.explodeTarget = 1; });
         hoverHost.addEventListener("pointerleave", function () { state.explodeTarget = 0; });
       }
-    } else if (!story) {
+    } else if (!story && opts.abrir) {
       // En pantallas táctiles: tocar abre y cierra el filtro
       hoverHost.addEventListener("click", function () { state.explodeTarget = state.explodeTarget ? 0 : 1; });
     }
