@@ -347,6 +347,7 @@
     }
 
     function applyHero() {
+      if (kit && !opts.abrir) state.explodeTarget = 0;
       state.explode += (state.explodeTarget - state.explode) * 0.08;
       var ex = state.explode;
       setSkin(1 - clamp(ex * 3, 0, 1));
