@@ -881,3 +881,22 @@ html, body { overflow-x: clip; max-width: 100%; }
 @media (max-width: 700px) { .qv-body { grid-template-columns: 1fr; } .qv-img { padding: 20px 20px 0; } .qv-img img { max-height: 280px; } .qv-info { padding: 16px 20px 24px; } }
 .stock-card .price { margin-top: auto; padding-top: 8px; }
 .stock-card .add { margin-top: 0; width: 100%; justify-content: center; }
+
+/* =========================================================================
+   PROFESIONAL v1 — buscador por código, franja de confianza, sectores
+   ========================================================================= */
+.hero-search { display: flex; gap: 8px; margin-top: 26px; max-width: 520px; background: #fff; border: 1px solid #d4d2ca; border-radius: 8px; padding: 6px; box-shadow: 0 10px 30px -18px rgba(13,18,48,.35); }
+.hero-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 1rem; padding: 10px 12px; color: var(--ink); }
+.hero-search input:focus { outline: none; }
+.hero-search:focus-within { border-color: var(--blue); }
+.hero-search .btn { border-radius: 6px; padding: 12px 22px; }
+.hero-hint { font-size: .86rem; color: var(--muted); margin-top: 12px; max-width: 520px; }
+.hero-hint a { color: var(--blue); font-weight: 600; }
+.trust { background: var(--ink); color: #fff; }
+.trust-list { list-style: none; margin: 0; padding: 26px 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.trust-list li { display: flex; flex-direction: column; gap: 2px; border-left: 2px solid var(--red); padding-left: 14px; }
+.trust-list b { font-size: 1.15rem; letter-spacing: -.01em; }
+.trust-list span { font-size: .86rem; color: rgba(255,255,255,.72); }
+.stock-empty .btn { margin-top: 14px; }
+@media (max-width: 860px) { .trust-list { grid-template-columns: repeat(2, 1fr); gap: 18px; padding: 22px 0; } }
+@media (max-width: 420px) { .hero-search .btn { padding: 12px 14px; } }

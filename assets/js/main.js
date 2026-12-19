@@ -376,6 +376,8 @@
     var items = ((window.__STOCK__ || {}).items || []).slice();
     var q = new URLSearchParams(location.search).get("tipo");
     if (q) filters.forEach(function (f) { f.checked = f.value === q; });
+    var qs = new URLSearchParams(location.search).get("q");
+    if (qs && search) search.value = qs;
     function card(it, i) {
       var st = (it.stock || "consultar").toLowerCase();
       var stTxt = st === "disponible" ? "En bodega" : st === "pocas" ? "Pocas unidades" : "";
@@ -435,7 +437,7 @@
           if (!fixed && term && [it.nombre, it.codigo, it.aplicacion, it.tipo, it.fabricante, it.marca].join(" ").toLowerCase().indexOf(term) < 0) return "";
           return card(it, i);
         }).join("");
-        grid.innerHTML = html || '<div class="stock-empty">No encontramos ese filtro en la lista. Escríbenos con el código o las medidas: lo más probable es que lo tengamos o lo fabriquemos.</div>';
+        grid.innerHTML = html || '<div class="stock-empty">No encontramos ese filtro en la lista publicada. Lo más probable es que lo tengamos o lo fabriquemos.' + (search && search.value ? ' <a class="btn btn--wa" target="_blank" rel="noopener" href="' + esc(waLink((CFG.whatsapp && CFG.whatsapp[0]) ? CFG.whatsapp[0].numero : "", "Hola Filcar, busco el filtro: " + search.value)) + '">Consultar «' + esc(search.value) + '» por WhatsApp</a>' : '') + '</div>';
       });
     }
     grids.forEach(function (grid) {
