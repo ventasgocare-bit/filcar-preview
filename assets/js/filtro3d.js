@@ -179,7 +179,7 @@
     key.shadow.camera.left = key.shadow.camera.bottom = -4; key.shadow.camera.right = key.shadow.camera.top = 4;
     var fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(-4, 2, 5); scene.add(fill);
     var rim = new THREE.DirectionalLight(0xb9c4ff, 1.2); rim.position.set(-5, 2, -4); scene.add(rim);
-    var red = new THREE.DirectionalLight(0xff4a3d, kit ? 0 : 0.25); red.position.set(-4, -3, 4); scene.add(red);
+    var red = new THREE.DirectionalLight(0xff4a3d, 0); red.position.set(-4, -3, 4); scene.add(red);
 
     var root = new THREE.Group(); scene.add(root);
     var filter = new THREE.Group(); root.add(filter);
