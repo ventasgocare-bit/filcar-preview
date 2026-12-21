@@ -188,7 +188,7 @@
     var metalClean = new THREE.Color("#c9ced6"), metalDirty = new THREE.Color("#6f5b45");
     var brushed = brushedTex();
     var capMat = kit
-      ? new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#18191d"), metalness: 0, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.45 })
+      ? new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#18191d"), metalness: 0, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.45, side: THREE.DoubleSide })
       : new THREE.MeshStandardMaterial({ color: metalClean.clone(), metalness: 1, roughness: 0.32, roughnessMap: brushed });
     var meshClean = new THREE.Color(kit ? "#2f3136" : "#8d8f93");
     var meshMat = new THREE.MeshStandardMaterial({ color: meshClean.clone(), metalness: 0.95, roughness: 0.3, alphaMap: diamondAlpha(), alphaTest: 0.5, side: THREE.DoubleSide });
@@ -199,16 +199,18 @@
     var gasketMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#1a1b20"), roughness: 0.75, metalness: 0 });
 
     // Piezas
-    function lathe(pts) { var p = pts.map(function (v) { return new THREE.Vector2(v[0], v[1]); }); p.push(p[0].clone()); return new THREE.LatheGeometry(p, 120); }
-    function puTop(ri, ro, cr) { return lathe([[cr, -0.04], [cr, 0.22], [cr + 0.03, 0.25], [cr + 0.13, 0.25], [cr + 0.16, 0.22], [cr + 0.16, 0.15], [ro - 0.05, 0.14], [ro, 0.09], [ro, -0.2], [ro - 0.06, -0.22], [ro - 0.06, -0.04]]); }
-    function puBot(ri, ro) { return lathe([[ri - 0.1, 0.03], [ri - 0.1, -0.10], [ro - 0.03, -0.13], [ro, -0.09], [ro, 0.18], [ro - 0.06, 0.20], [ro - 0.06, 0.03]]); }
+    function lathe(pts) { var p = pts.map(function (v) { return new THREE.Vector2(v[0], v[1]); }); p.push(p[0].clone()); var g = new THREE.LatheGeometry(p, 160); g.computeVertexNormals(); return g; }
+    // Perfil con esquinas redondeadas: arc(centroR, centroY, radio, ángulo inicial, ángulo final)
+    function arc(cx, cy, r, a0, a1) { var o = []; for (var k = 0; k <= 5; k++) { var a = (a0 + (a1 - a0) * k / 5) * Math.PI / 180; o.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; }
+    function puTop(ri, ro, cr) { var c = 0.035; return lathe([].concat([[cr, -0.05]], arc(cr + c, 0.30 - c, c, 180, 90), arc(cr + 0.18 - c, 0.30 - c, c, 90, 0), [[cr + 0.18, 0.13]], arc(cr + 0.18 + c, 0.10 + c, c, 180, 270), arc(ro - c - 0.01, 0.10 - c - 0.01, c + 0.01, 90, 0), arc(ro - c - 0.01, -0.24 + c + 0.01, c + 0.01, 0, -90), [[ro - 0.08, -0.24], [ro - 0.08, -0.05]])); }
+    function puBot(ri, ro) { var c = 0.045; return lathe([].concat([[ri - 0.12, 0.02], [ri - 0.12, -0.13]], arc(ri - 0.09, -0.13, 0.03, 180, 270), arc(ro - c, -0.16 + c, c, 270, 360), arc(ro - c, 0.16 - c, c, 0, 90), [[ro - 0.08, 0.16], [ro - 0.08, 0.02]])); }
     var capGeo = kit ? null : capGeometry(RI - 0.06, R + 0.1);
     var capTop = new THREE.Group();
-    var capTopMesh = new THREE.Mesh(kit ? puTop(RI, R + 0.1, 0.62) : capGeo, capMat); capTop.add(capTopMesh);
+    var capTopMesh = new THREE.Mesh(kit ? puTop(RI, R + 0.09, 0.6) : capGeo, capMat); capTop.add(capTopMesh);
     var gasket = new THREE.Mesh(new THREE.TorusGeometry((RI + R) / 2 + 0.02, 0.075, 16, 120), gasketMat);
     gasket.rotation.x = Math.PI / 2; gasket.position.y = 0.07; capTop.add(gasket);
     var capBot = new THREE.Group();
-    var capBotMesh = new THREE.Mesh(kit ? puBot(RI, R + 0.1) : capGeo, capMat); if (!kit) capBotMesh.rotation.x = Math.PI; capBot.add(capBotMesh);
+    var capBotMesh = new THREE.Mesh(kit ? puBot(RI, R + 0.09) : capGeo, capMat); if (!kit) capBotMesh.rotation.x = Math.PI; capBot.add(capBotMesh);
     if (kit) gasket.visible = false;
 
     var outer = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.055, R + 0.055, H, 96, 1, true), meshMat);
@@ -240,10 +242,10 @@
     if (kit) {
       var SR = 0.52, SH = 2.2;
       sec = new THREE.Group();
-      var blue = new THREE.Mesh(new THREE.CylinderGeometry(SR, SR, SH, 96, 1, true), new THREE.MeshStandardMaterial({ map: photoTex("textura-kit-secundario.webp", 4), color: new THREE.Color("#e4e7f5"), roughness: 1, metalness: 0 }));
-      var sTop = new THREE.Mesh(lathe([[0.32, -0.04], [0.32, 0.16], [SR + 0.05, 0.16], [SR + 0.08, 0.12], [SR + 0.08, -0.12], [SR + 0.02, -0.14], [SR + 0.02, -0.04]]), capMat);
+      var blue = new THREE.Mesh(new THREE.CylinderGeometry(SR, SR, SH, 96, 1, true), new THREE.MeshStandardMaterial({ map: photoTex("textura-kit-secundario.webp", 3), color: new THREE.Color("#e4e7f5"), roughness: 1, metalness: 0 }));
+      var sTop = new THREE.Mesh(lathe([].concat([[0.3, -0.04]], arc(0.325, 0.185, 0.025, 180, 90), arc(0.395, 0.185, 0.025, 90, 0), [[0.42, 0.1]], arc(SR + 0.03, 0.07, 0.03, 90, 0), arc(SR + 0.03, -0.11, 0.03, 0, -90), [[SR + 0.0, -0.14], [SR + 0.0, -0.04]])), capMat);
       sTop.position.y = SH / 2;
-      var sBot = new THREE.Mesh(lathe([[0.3, 0.04], [0.3, -0.08], [SR + 0.05, -0.1], [SR + 0.06, -0.06], [SR + 0.06, 0.1], [SR + 0.01, 0.12], [SR + 0.01, 0.04]]), capMat);
+      var sBot = new THREE.Mesh(lathe([].concat([[0.3, 0.03], [0.3, -0.07]], arc(SR + 0.025, -0.075, 0.03, 270, 360), arc(SR + 0.025, 0.085, 0.03, 0, 90), [[SR - 0.01, 0.115], [SR - 0.01, 0.03]])), capMat);
       sBot.position.y = -SH / 2;
       var sIn = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, SH, 48, 1, true), new THREE.MeshStandardMaterial({ color: "#0d0e12", side: THREE.BackSide, roughness: 1 }));
       sec.add(blue, sTop, sBot, sIn);
