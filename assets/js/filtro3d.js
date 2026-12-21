@@ -179,7 +179,7 @@
     key.shadow.camera.left = key.shadow.camera.bottom = -4; key.shadow.camera.right = key.shadow.camera.top = 4;
     var fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(-4, 2, 5); scene.add(fill);
     var rim = new THREE.DirectionalLight(0xb9c4ff, 1.2); rim.position.set(-5, 2, -4); scene.add(rim);
-    var red = new THREE.DirectionalLight(0xff4a3d, 0.25); red.position.set(-4, -3, 4); scene.add(red);
+    var red = new THREE.DirectionalLight(0xff4a3d, kit ? 0 : 0.25); red.position.set(-4, -3, 4); scene.add(red);
 
     var root = new THREE.Group(); scene.add(root);
     var filter = new THREE.Group(); root.add(filter);
@@ -188,7 +188,7 @@
     var metalClean = new THREE.Color("#c9ced6"), metalDirty = new THREE.Color("#6f5b45");
     var brushed = brushedTex();
     var capMat = kit
-      ? new THREE.MeshStandardMaterial({ color: new THREE.Color("#141519"), metalness: 0, roughness: 0.5 })
+      ? new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#18191d"), metalness: 0, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.45 })
       : new THREE.MeshStandardMaterial({ color: metalClean.clone(), metalness: 1, roughness: 0.32, roughnessMap: brushed });
     var meshClean = new THREE.Color(kit ? "#2f3136" : "#8d8f93");
     var meshMat = new THREE.MeshStandardMaterial({ color: meshClean.clone(), metalness: 0.95, roughness: 0.3, alphaMap: diamondAlpha(), alphaTest: 0.5, side: THREE.DoubleSide });
@@ -224,10 +224,10 @@
     var loader = new THREE.TextureLoader(), WHITE = new THREE.Color("#ffffff"), skinDirty = new THREE.Color("#5a4632");
     function photoTex(name, rx, onload) {
       var t = loader.load(IMG + name + VER, onload);
-      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(rx, 1); t.anisotropy = 8;
+      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(rx, 1); t.anisotropy = renderer.capabilities.getMaxAnisotropy();
       return t;
     }
-    var skinMat = new THREE.MeshStandardMaterial({ map: photoTex(kit ? "textura-kit-primario.webp" : "textura-filtro-cuerpo.webp", kit ? 6 : 7), roughness: 0.62, metalness: 0.05, transparent: true });
+    var skinMat = new THREE.MeshStandardMaterial({ map: photoTex(kit ? "textura-kit-primario.webp" : "textura-filtro-cuerpo.webp", kit ? 6 : 7), roughness: 0.55, metalness: 0.08, transparent: true });
     var skin = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.06, R + 0.06, H - 0.02, 128, 1, true), skinMat);
     var capSkinMat = new THREE.MeshStandardMaterial({ map: photoTex("textura-filtro-tapa.webp", 9), roughness: 0.3, metalness: 0.55 });
     if (!kit) [capTop, capBot].forEach(function (c, k) {
@@ -240,7 +240,7 @@
     if (kit) {
       var SR = 0.52, SH = 2.2;
       sec = new THREE.Group();
-      var blue = new THREE.Mesh(new THREE.CylinderGeometry(SR, SR, SH, 96, 1, true), new THREE.MeshStandardMaterial({ map: photoTex("textura-kit-secundario.webp", 4), color: new THREE.Color("#b4bade"), roughness: 0.95, metalness: 0 }));
+      var blue = new THREE.Mesh(new THREE.CylinderGeometry(SR, SR, SH, 96, 1, true), new THREE.MeshStandardMaterial({ map: photoTex("textura-kit-secundario.webp", 4), color: new THREE.Color("#e4e7f5"), roughness: 1, metalness: 0 }));
       var sTop = new THREE.Mesh(lathe([[0.32, -0.04], [0.32, 0.16], [SR + 0.05, 0.16], [SR + 0.08, 0.12], [SR + 0.08, -0.12], [SR + 0.02, -0.14], [SR + 0.02, -0.04]]), capMat);
       sTop.position.y = SH / 2;
       var sBot = new THREE.Mesh(lathe([[0.3, 0.04], [0.3, -0.08], [SR + 0.05, -0.1], [SR + 0.06, -0.06], [SR + 0.06, 0.1], [SR + 0.01, 0.12], [SR + 0.01, 0.04]]), capMat);
