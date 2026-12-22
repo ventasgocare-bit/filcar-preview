@@ -963,3 +963,42 @@ h1, h2, h3, .hero h1, .page-hero h1, .section-head h2, .cta-band h2, .story h2, 
 .story-labels span[data-label="new"] { border-color: #d9b54a; color: #6b5212; }
 .story-labels span[data-label="old"] { border-color: #e07a73; color: #8a2a22; }
 .story.no-3d .story-fallback { background: var(--paper); }
+
+/* =========================================================================
+   FICHA DE PRODUCTO (referencia: motormaq.cl) + equivalencias
+   ========================================================================= */
+.ficha-sec { padding-top: clamp(28px, 4vw, 48px); }
+.ficha { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 4vw, 56px); margin-top: 18px; align-items: start; }
+.ficha-foto { background: #fff; border: 1px solid #e3e1da; border-radius: 10px; overflow: hidden; aspect-ratio: 1 / 1; }
+.ficha-foto img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ficha-thumbs { display: flex; gap: 10px; margin-top: 12px; }
+.ficha-thumbs button { width: 84px; height: 84px; padding: 0; border: 1px solid #e3e1da; border-radius: 8px; overflow: hidden; background: #fff; cursor: pointer; opacity: .7; }
+.ficha-thumbs button[aria-pressed="true"] { border-color: var(--blue); opacity: 1; }
+.ficha-thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.ficha-info h1 { font-size: clamp(1.4rem, 2.2vw, 1.85rem); text-transform: uppercase; letter-spacing: 0; margin: 6px 0 8px; }
+.ficha-ref { margin: 0 0 6px; color: var(--muted); font-size: .95rem; }
+.ficha-ref b { color: var(--ink); }
+.ficha-precio { font-size: 1.5rem; font-weight: 800; color: var(--blue); margin: 10px 0 16px; }
+.ficha-precio small { font-size: .85rem; font-weight: 600; color: var(--muted); }
+.ficha-eq { background: #f6f5f1; border: 1px solid #e3e1da; border-radius: 8px; padding: 14px 16px; font-family: var(--f-mono); font-size: .86rem; line-height: 1.7; }
+.ficha-eq > b { font-family: var(--f-body); display: block; margin-bottom: 4px; font-size: .9rem; }
+.ficha-eq p { margin: 0; font-size: .86rem; }
+.ficha-eq .eq-parte { color: var(--ink); font-weight: 600; }
+.eq-marca { color: var(--red); }
+.ficha-eq a { color: var(--blue); font-family: var(--f-body); font-weight: 600; }
+.ficha-medidas { width: 100%; border-collapse: collapse; margin: 16px 0 4px; font-size: .9rem; }
+.ficha-medidas th, .ficha-medidas td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid #e3e1da; }
+.ficha-medidas th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.ficha-apl { font-size: .92rem; margin: 14px 0 0; }
+.ficha-stock { margin: 18px 0 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: .85rem; color: #1f7a3d; }
+.ficha-stock.is-pocas { color: #b26a00; }
+.ficha-stock.is-agotado { color: var(--muted); }
+.ficha-comprar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ficha-comprar .btn { border-radius: 6px; }
+.ficha-wa { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--wa); font-weight: 700; }
+.ficha-wa svg { width: 20px; height: 20px; }
+.ficha-info .note { margin-top: 18px; font-size: .8rem; }
+.stock-card .eq-mini { font-size: .74rem; color: var(--muted); line-height: 1.4; }
+.stock-card h3 a { color: inherit; text-decoration: none; }
+.stock-card h3 a:hover { color: var(--blue); }
+@media (max-width: 860px) { .ficha { grid-template-columns: 1fr; } .ficha-thumbs button { width: 70px; height: 70px; } }

@@ -373,7 +373,7 @@
     var grids = $$("[data-stock]"); if (!grids.length) return;
     initPedido();
     var search = $("[data-stock-search]"), filters = $$("input[name='stock-tipo']");
-    var items = ((window.__STOCK__ || {}).items || []).slice();
+    var items = (window.__BODEGA__ || []).concat((window.__STOCK__ || {}).items || []);
     var q = new URLSearchParams(location.search).get("tipo");
     if (q) filters.forEach(function (f) { f.checked = f.value === q; });
     var qs = new URLSearchParams(location.search).get("q");
@@ -383,12 +383,17 @@
       var stTxt = st === "disponible" ? "En bodega" : st === "pocas" ? "Pocas unidades" : "";
       var p = precioNum(it.precio);
       var agotado = st === "agotado";
+      var href = it.slug ? it.slug + ".html" : "";
+      var eqs = (it.equivalencias || []).filter(function (x) { return x.marca; });
+      var eqTxt = eqs.slice(0, 3).map(function (x) { return x.marca + " " + x.codigo; }).join(", ") + (eqs.length > 3 ? " y " + (eqs.length - 3) + " más" : "");
+      var und = typeof it.unidades === "number" ? it.unidades + (it.unidades === 1 ? " unidad" : " unidades") : "";
       return '<article class="stock-card' + (agotado ? ' is-agotado' : '') + '">' +
-        '<button type="button" class="ph" data-quick="' + i + '" aria-label="Vista rápida: ' + esc(it.nombre) + '"><img src="' + esc(fotoUrl(it.foto)) + '" alt="' + esc(it.nombre) + '" loading="lazy" width="300" height="300"><span class="quick">Vista rápida</span></button>' +
-        '<div class="body"><span class="brand">' + esc(it.fabricante || it.marca || "Filcar") + (stTxt ? ' · <i class="avail ' + st + '">' + stTxt + '</i>' : '') + '</span>' +
-        (it.codigo ? '<span class="cod">Cód. ' + esc(it.codigo) + '</span>' : '') +
-        '<h3>' + esc(it.nombre) + '</h3>' +
-        '<span class="meta">' + esc([TIPOS[it.tipo] || it.tipo, it.aplicacion].filter(Boolean).join(" · ")) + '</span>' +
+        (href ? '<a class="ph" href="' + esc(href) + '"><img src="' + esc(fotoUrl(it.foto)) + '" alt="' + esc(it.nombre) + '" loading="lazy" width="300" height="300"><span class="quick">Ver ficha</span></a>'
+              : '<button type="button" class="ph" data-quick="' + i + '" aria-label="Vista rápida: ' + esc(it.nombre) + '"><img src="' + esc(fotoUrl(it.foto)) + '" alt="' + esc(it.nombre) + '" loading="lazy" width="300" height="300"><span class="quick">Vista rápida</span></button>') +
+        '<div class="body"><span class="brand">' + esc(it.fabricante || it.marca || "Filcar") + (und ? ' · <i class="avail ' + st + '">' + und + '</i>' : stTxt ? ' · <i class="avail ' + st + '">' + stTxt + '</i>' : '') + '</span>' +
+        (it.codigo && !it.slug ? '<span class="cod">Cód. ' + esc(it.codigo) + '</span>' : '') +
+        '<h3>' + (href ? '<a href="' + esc(href) + '">' + esc(it.nombre) + '</a>' : esc(it.nombre)) + '</h3>' +
+        (eqTxt ? '<span class="eq-mini">Equivale a: ' + esc(eqTxt) + '</span>' : '<span class="meta">' + esc([TIPOS[it.tipo] || it.tipo, it.aplicacion].filter(Boolean).join(" · ")) + '</span>') +
         '<span class="price">' + (p ? clp(p) + ' <small>c/IVA</small>' : '<span class="ask">Precio a consultar</span>') + '</span>' +
         (agotado ? '<button type="button" class="btn add is-off" disabled>Agotado</button>' :
           '<div class="qtyrow"><div class="qty"><button type="button" data-step="-1" aria-label="Menos">−</button><input type="number" min="1" value="1" aria-label="Cantidad" inputmode="numeric"><button type="button" data-step="1" aria-label="Más">+</button></div></div>' +
@@ -428,13 +433,18 @@
     }
     function render() {
       var term = (search && search.value || "").toLowerCase().trim();
+      var tn = term.toUpperCase().replace(/[^A-Z0-9]/g, "");
       var tipoSel = (filters.filter(function (f) { return f.checked; })[0] || {}).value || "todos";
       grids.forEach(function (grid) {
         var fixed = grid.getAttribute("data-stock-tipo");
         var tipo = fixed || tipoSel;
         var html = items.map(function (it, i) {
           if (tipo !== "todos" && it.tipo !== tipo) return "";
-          if (!fixed && term && [it.nombre, it.codigo, it.aplicacion, it.tipo, it.fabricante, it.marca].join(" ").toLowerCase().indexOf(term) < 0) return "";
+          if (!fixed && term) {
+            var txt = [it.nombre, it.codigo, it.aplicacion, it.tipo, it.fabricante, it.marca, it.refMarca].join(" ").toLowerCase();
+            var porCodigo = tn.length >= 3 && it.buscar && it.buscar.indexOf(tn) >= 0;
+            if (txt.indexOf(term) < 0 && !porCodigo) return "";
+          }
           return card(it, i);
         }).join("");
         grid.innerHTML = html || '<div class="stock-empty">No encontramos ese filtro en la lista publicada. Lo más probable es que lo tengamos o lo fabriquemos.' + (search && search.value ? ' <a class="btn btn--wa" target="_blank" rel="noopener" href="' + esc(waLink((CFG.whatsapp && CFG.whatsapp[0]) ? CFG.whatsapp[0].numero : "", "Hola Filcar, busco el filtro: " + search.value)) + '">Consultar «' + esc(search.value) + '» por WhatsApp</a>' : '') + '</div>';
@@ -464,6 +474,29 @@
     }
   }
 
+  /* ---------- Ficha de producto (filtro-*.html) ---------- */
+  function initFicha() {
+    var f = $("[data-ficha]"); if (!f) return;
+    initPedido();
+    var slug = f.getAttribute("data-ficha");
+    var it = (window.__BODEGA__ || []).filter(function (x) { return x.slug === slug; })[0]; if (!it) return;
+    var main = $(".ficha-foto img", f);
+    $$(".ficha-thumbs button", f).forEach(function (b) {
+      b.addEventListener("click", function () {
+        main.src = b.getAttribute("data-src");
+        $$(".ficha-thumbs button", f).forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      });
+    });
+    var inp = $(".qty input", f);
+    $$("[data-step]", f).forEach(function (b) { b.addEventListener("click", function () { inp.value = Math.max(1, (parseInt(inp.value, 10) || 1) + parseInt(b.getAttribute("data-step"), 10)); }); });
+    var add = $("[data-ficha-add]", f);
+    if (add) add.addEventListener("click", function () {
+      Pedido.add(it, inp ? inp.value : 1);
+      add.textContent = "Agregado ✓"; add.classList.add("is-added");
+      setTimeout(function () { add.textContent = "Agregar al pedido"; add.classList.remove("is-added"); }, 1400);
+    });
+  }
+
   /* ---------- Año del pie ---------- */
   function initYear() { $$("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); }); }
 
@@ -481,6 +514,7 @@
     safe(initQuote, "quote");
     safe(initStock, "stock");
     safe(initPedido, "pedido");
+    safe(initFicha, "ficha");
     safe(initYear, "year");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
