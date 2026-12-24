@@ -135,7 +135,7 @@
     var api = window.FilcarFilter3D ? window.FilcarFilter3D.mount(host, { mode: "story", labels: $(".story-labels", sec) }) : null;
     if (!api) { sec.classList.add("no-3d"); return; }
     sec.classList.add("is-3d");
-    var bounds = [0, 0.08, 0.27, 0.45, 0.62];
+    var bounds = [0, 0.07, 0.25, 0.41, 0.55, 0.70];
     var current = -1;
     function update() {
       var r = sec.getBoundingClientRect();

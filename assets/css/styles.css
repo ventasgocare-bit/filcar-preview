@@ -962,6 +962,7 @@ h1, h2, h3, .hero h1, .page-hero h1, .section-head h2, .cta-band h2, .story h2, 
 .story-labels span { color: var(--ink); background: rgba(255,255,255,.94); border: 1px solid #cfd3e6; box-shadow: 0 6px 18px -10px rgba(13,18,48,.35); }
 .story-labels span[data-label="new"] { border-color: #d9b54a; color: #6b5212; }
 .story-labels span[data-label="old"] { border-color: #e07a73; color: #8a2a22; }
+.story-labels span[data-label="glue"] { border-color: #d8c79f; color: #6a5a36; }
 .story.no-3d .story-fallback { background: var(--paper); }
 
 /* =========================================================================

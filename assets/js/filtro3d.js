@@ -234,7 +234,7 @@
     var filter = new THREE.Group(); root.add(filter);
 
     // Materiales
-    var metalClean = new THREE.Color(kit ? "#c9ced6" : "#d9dcdf"), metalDirty = new THREE.Color("#6f5b45");
+    var metalClean = new THREE.Color(kit ? "#c9ced6" : "#a9aeb4"), metalDirty = new THREE.Color("#6f5b45");
     var brushed = brushedTex();
     var capMat = kit
       ? new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#18191d"), metalness: 0, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.45, side: THREE.DoubleSide })
@@ -291,6 +291,23 @@
     });
     outer.add(skin);
     filter.add(capTop, capBot, outer, tube, mediaNew, mediaOld);
+
+    // Pegamento (historia): se vierte en el canal de la tapa inferior, como en
+    // el taller, y después se asienta el papel nuevo. Color vainilla.
+    var glue = null, glueGeo = null, stream = null, glueMat = null, GSEG = 160, gIn = RI - 0.02, gOut = R + 0.065, gMid = (gIn + gOut) / 2;
+    if (!kit) {
+      glueMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#d8c393"), roughness: 0.3, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.15, side: THREE.DoubleSide });
+      // perfil del cordón: base plana y superficie levemente abombada
+      glueGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(gIn, 0), new THREE.Vector2(gOut, 0), new THREE.Vector2(gOut, 0.06),
+        new THREE.Vector2(gMid + 0.09, 0.095), new THREE.Vector2(gMid - 0.09, 0.095), new THREE.Vector2(gIn, 0.06), new THREE.Vector2(gIn, 0)
+      ], GSEG, 0, Math.PI * 2);
+      glueGeo.computeVertexNormals();
+      glue = new THREE.Mesh(glueGeo, glueMat); glue.visible = false;
+      stream = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 1, 20, 1, true), glueMat);
+      stream.visible = false;
+      filter.add(glue, stream);
+    }
     var sec = null;
     if (kit) {
       var SR = 0.52, SH = 2.2;
@@ -359,10 +376,11 @@
 
     function applyStory(p) {
       var e1 = seg(p, 0.04, 0.24);   // se desarma
-      var e2 = seg(p, 0.26, 0.44);   // sale el papel saturado
-      var e3 = seg(p, 0.44, 0.60);   // limpieza de metales
-      var e4 = seg(p, 0.60, 0.78);   // entra papel nuevo
-      var e5 = seg(p, 0.80, 0.97);   // se vuelve a armar
+      var e2 = seg(p, 0.24, 0.40);   // sale el papel saturado
+      var e3 = seg(p, 0.40, 0.54);   // limpieza de metales
+      var eg = clamp((p - 0.56) / (0.70 - 0.56), 0, 1); // se vierte el pegamento (lineal: avanza parejo)
+      var e4 = seg(p, 0.71, 0.85);   // entra papel nuevo y se asienta en el pegamento
+      var e5 = seg(p, 0.87, 0.98);   // se vuelve a armar
       var ex = e1 * (1 - e5);
       setSkin(1 - clamp(ex * 4, 0, 1));
 
@@ -392,12 +410,36 @@
 
       shadow.position.y = baseBot - ex * 1.35 - 0.3;
 
+      if (glue) {
+        // el cordón crece alrededor del canal mientras cae el chorro
+        var gy = capBot.position.y + 0.012;
+        glue.position.y = gy;
+        glue.visible = eg > 0.001;
+        var per = glueGeo.index ? glueGeo.index.count / GSEG : 0;
+        glueGeo.setDrawRange(0, Math.max(0, Math.round(per * GSEG * clamp(eg * 1.04, 0, 1) / per) * per));
+        glue.scale.y = 0.35 + 0.65 * clamp(eg * 1.3, 0, 1);
+        var sOn = eg > 0.001 && eg < 0.995;
+        stream.visible = sOn;
+        if (sOn) {
+          var head = clamp(eg / 0.08, 0, 1), tail = clamp((eg - 0.9) / 0.1, 0, 1);
+          var top = gy + 1.9, bottom = gy + 0.05;
+          var y0 = lerp(top, bottom, head), y1 = lerp(top, bottom, tail);
+          var len = Math.max(0.001, y0 - y1 === 0 ? 0.001 : Math.abs(y1 - (tail > 0 ? y1 : top)));
+          var lo = y0, hi = tail > 0 ? y1 : top;
+          if (tail > 0) { lo = bottom; hi = lerp(top, bottom, tail); }
+          len = Math.max(0.001, hi - lo);
+          stream.scale.set(1, len, 1);
+          stream.position.set(0, (hi + lo) / 2, gMid);
+        }
+      }
+
       if (labels.top) {
         var la = clamp(e1 * 1.4 - e5 * 1.4, 0, 1);
         placeLabel("top", capTop, -1.9, 0.12, la);
         placeLabel("mesh", outer, -0.4, H / 2 + 0.28, la);
         placeLabel("old", mediaOld, 0, -H / 2 - 0.35, clamp(e1 * 1.4, 0, 1) * (1 - e2));
         placeLabel("new", mediaNew, -1.35, 0.25, clamp(e4 * 1.3, 0, 1) * (1 - e5));
+        if (glue) placeLabel("glue", capBot, 1.15, -0.05, clamp(eg * 3, 0, 1) * (1 - e4));
       }
     }
 
