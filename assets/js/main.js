@@ -55,6 +55,15 @@
     restart();
   }
 
+  // Sectores: el panel bajo el mouse (o con foco) se expande
+  function initSectors() {
+    var root = document.querySelector("[data-sx]");
+    if (!root) return;
+    var items = root.querySelectorAll(".sx-i");
+    function open(el) { items.forEach(function (i) { i.classList.toggle("is-open", i === el); }); }
+    items.forEach(function (i) { i.addEventListener("mouseenter", function () { open(i); }); i.addEventListener("focus", function () { open(i); }); });
+  }
+
   function initCopy() {
     document.querySelectorAll("[data-copy]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -572,6 +581,7 @@
     safe(initYear, "year");
     safe(initCopy, "copy");
     safe(initSlides, "slides");
+    safe(initSectors, "sectors");
     safe(initWelcome, "welcome");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
