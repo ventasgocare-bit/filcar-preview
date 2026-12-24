@@ -11,6 +11,23 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 
+  // Bienvenida con cupón: aparece una vez (se recuerda 7 días al cerrarla)
+  function initWelcome() {
+    var w = document.querySelector(".welcome");
+    if (!w) return;
+    var KEY = "filcar_bienvenida", now = Date.now();
+    try { var t = +localStorage.getItem(KEY); if (t && now - t < 7 * 864e5) return; } catch (e) {}
+    var close = function () {
+      w.classList.remove("is-on");
+      try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {}
+      setTimeout(function () { w.hidden = true; }, 400);
+    };
+    w.querySelector(".welcome-x").addEventListener("click", close);
+    w.querySelector(".welcome-cta").addEventListener("click", close);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && w.classList.contains("is-on")) close(); });
+    setTimeout(function () { w.hidden = false; requestAnimationFrame(function () { w.classList.add("is-on"); }); }, 1400);
+  }
+
   function initCopy() {
     document.querySelectorAll("[data-copy]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -527,6 +544,7 @@
     safe(initFicha, "ficha");
     safe(initYear, "year");
     safe(initCopy, "copy");
+    safe(initWelcome, "welcome");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
