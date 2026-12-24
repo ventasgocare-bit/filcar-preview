@@ -11,6 +11,16 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 
+  function initCopy() {
+    document.querySelectorAll("[data-copy]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var t = b.getAttribute("data-copy"), m = b.querySelector("[data-copy-msg]");
+        var ok = function () { if (m) { m.textContent = "¡Copiado!"; setTimeout(function () { m.textContent = "Toca para copiar"; }, 1800); } };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, ok); else ok();
+      });
+    });
+  }
+
   function safe(fn, name) {
     try { fn(); } catch (e) { if (window.console) console.warn("[filcar] " + name + " falló:", e); }
   }
@@ -516,6 +526,7 @@
     safe(initPedido, "pedido");
     safe(initFicha, "ficha");
     safe(initYear, "year");
+    safe(initCopy, "copy");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
