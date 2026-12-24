@@ -28,6 +28,33 @@
     setTimeout(function () { w.hidden = false; requestAnimationFrame(function () { w.classList.add("is-on"); }); }, 1400);
   }
 
+  // Portada en carrusel: avanza sola, se pausa con el mouse y se puede deslizar en el celular
+  function initSlides() {
+    var root = document.querySelector("[data-slides]");
+    if (!root) return;
+    var slides = root.querySelectorAll("[data-slide]"), dots = root.querySelectorAll(".slides-dots button");
+    var i = 0, MS = 6500, timer = null, paused = false;
+    root.style.setProperty("--slide-ms", MS + "ms");
+    function go(n) {
+      i = (n + slides.length) % slides.length;
+      slides.forEach(function (s, k) { s.classList.toggle("is-on", k === i); s.setAttribute("aria-hidden", k === i ? "false" : "true"); });
+      dots.forEach(function (d, k) { d.classList.remove("is-on"); void d.offsetWidth; d.classList.toggle("is-on", k === i); });
+      restart();
+    }
+    function restart() { clearTimeout(timer); if (!paused) timer = setTimeout(function () { go(i + 1); }, MS); }
+    dots.forEach(function (d, k) { d.addEventListener("click", function () { go(k); }); });
+    var p = root.querySelector("[data-prev]"), n = root.querySelector("[data-next]");
+    if (p) p.addEventListener("click", function () { go(i - 1); });
+    if (n) n.addEventListener("click", function () { go(i + 1); });
+    root.addEventListener("mouseenter", function () { paused = true; root.classList.add("is-paused"); clearTimeout(timer); });
+    root.addEventListener("mouseleave", function () { paused = false; root.classList.remove("is-paused"); go(i); });
+    var x0 = null;
+    root.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    root.addEventListener("touchend", function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 45) go(i + (dx < 0 ? 1 : -1)); x0 = null; });
+    document.addEventListener("visibilitychange", function () { if (document.hidden) clearTimeout(timer); else restart(); });
+    restart();
+  }
+
   function initCopy() {
     document.querySelectorAll("[data-copy]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -544,6 +571,7 @@
     safe(initFicha, "ficha");
     safe(initYear, "year");
     safe(initCopy, "copy");
+    safe(initSlides, "slides");
     safe(initWelcome, "welcome");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
