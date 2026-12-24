@@ -33,7 +33,7 @@
   }
 
   // Malla de metal expandido (rombos): blanco = metal, negro = hueco
-  function diamondAlpha() {
+  function diamondAlpha(rx, ry) {
     return canvasTex(128, 128, function (g, w, h) {
       g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
       g.strokeStyle = "#fff"; g.lineWidth = 10;
@@ -41,7 +41,56 @@
       // rombo con vértices en los bordes: al repetirse forma la malla completa
       g.moveTo(0, h / 2); g.lineTo(w / 2, 0); g.lineTo(w, h / 2); g.lineTo(w / 2, h); g.closePath();
       g.stroke();
-    }, 36, 19);
+    }, rx || 74, ry || 15);
+  }
+
+  // Cuerpo armado (historia): malla de metal expandido oscura sobre papel
+  // amarillo plisado, con colores tomados del video del taller. Rombos altos
+  // (alto ≈ 1,5 × ancho), igual que la malla real. Se repite sin costuras.
+  function meshPaperTex(rx, ry) {
+    return canvasTex(512, 512, function (g, w, h) {
+      var cols = 8, rows = 4, cw = w / cols, chh = h / rows, x, y, i;
+      // papel plisado: franjas verticales con luz y sombra
+      var pleat = w / 16;
+      for (x = 0; x < w; x += pleat) {
+        var gr = g.createLinearGradient(x, 0, x + pleat, 0);
+        gr.addColorStop(0, "#b9800f"); gr.addColorStop(0.35, "#f2c43c"); gr.addColorStop(0.55, "#fbe07a"); gr.addColorStop(1, "#c98f16");
+        g.fillStyle = gr; g.fillRect(x, 0, pleat + 1, h);
+      }
+      for (i = 0; i < 1400; i++) {
+        var fx = Math.random() * w, fy = Math.random() * h;
+        g.strokeStyle = "rgba(120,80,10," + (Math.random() * .08) + ")"; g.lineWidth = .7;
+        g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx, fy + 6 + Math.random() * 20); g.stroke();
+      }
+      // malla: rombos con vértices en los bordes de cada celda
+      function diamonds(color, lw, dx, dy) {
+        g.strokeStyle = color; g.lineWidth = lw; g.lineJoin = "round";
+        for (var r = -1; r <= rows; r++) for (var c = -1; c <= cols; c++) {
+          var ox = c * cw + dx, oy = r * chh + dy;
+          g.beginPath();
+          g.moveTo(ox, oy + chh / 2); g.lineTo(ox + cw / 2, oy); g.lineTo(ox + cw, oy + chh / 2); g.lineTo(ox + cw / 2, oy + chh); g.closePath();
+          g.stroke();
+        }
+      }
+      diamonds("rgba(0,0,0,.35)", 13, 2, 3);       // sombra de la malla sobre el papel
+      diamonds("#25272c", 10, 0, 0);               // hebra metálica
+      diamonds("rgba(150,155,165,.55)", 2.2, -1.5, -1.5); // brillo del canto
+    }, rx, ry);
+  }
+
+  // Banda lateral de la tapa (historia): metal claro mate con leves marcas
+  function capBandTex(rx) {
+    return canvasTex(512, 64, function (g, w, h) {
+      g.fillStyle = "#e3e5e7"; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 260; i++) {
+        var v = 190 + Math.random() * 50 | 0;
+        g.fillStyle = "rgba(" + v + "," + v + "," + (v + 4) + ",.25)";
+        g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 30, 1 + Math.random() * 2);
+      }
+      var gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, "rgba(255,255,255,.35)"); gr.addColorStop(.5, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(60,60,70,.18)");
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }, rx, 1);
   }
 
   // Plancha perforada: blanco = metal, negro = agujero
@@ -185,16 +234,16 @@
     var filter = new THREE.Group(); root.add(filter);
 
     // Materiales
-    var metalClean = new THREE.Color("#c9ced6"), metalDirty = new THREE.Color("#6f5b45");
+    var metalClean = new THREE.Color(kit ? "#c9ced6" : "#d9dcdf"), metalDirty = new THREE.Color("#6f5b45");
     var brushed = brushedTex();
     var capMat = kit
       ? new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#18191d"), metalness: 0, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.45, side: THREE.DoubleSide })
-      : new THREE.MeshStandardMaterial({ color: metalClean.clone(), metalness: 1, roughness: 0.32, roughnessMap: brushed });
-    var meshClean = new THREE.Color(kit ? "#2f3136" : "#8d8f93");
-    var meshMat = new THREE.MeshStandardMaterial({ color: meshClean.clone(), metalness: 0.95, roughness: 0.3, alphaMap: diamondAlpha(), alphaTest: 0.5, side: THREE.DoubleSide });
+      : new THREE.MeshStandardMaterial({ color: metalClean.clone(), metalness: 0.45, roughness: 0.5, roughnessMap: brushed });
+    var meshClean = new THREE.Color(kit ? "#2f3136" : "#2c2e33");
+    var meshMat = new THREE.MeshStandardMaterial({ color: meshClean.clone(), metalness: 0.95, roughness: 0.3, alphaMap: kit ? diamondAlpha() : diamondAlpha(58, 7), alphaTest: 0.5, side: THREE.DoubleSide });
     var tubeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#b9bec9"), metalness: 0.8, roughness: 0.4, alphaMap: perforatedAlpha(), alphaTest: 0.5, side: THREE.DoubleSide });
     var ptex = paperTex(); ptex.colorSpace = THREE.SRGBColorSpace;
-    var paperNew = new THREE.MeshStandardMaterial({ color: new THREE.Color(kit ? "#f3ead8" : "#f0a04a"), map: ptex, bumpMap: ptex, bumpScale: 0.6, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 });
+    var paperNew = new THREE.MeshStandardMaterial({ color: new THREE.Color(kit ? "#f3ead8" : "#f6c63e"), map: ptex, bumpMap: ptex, bumpScale: 0.6, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 });
     var paperOld = new THREE.MeshStandardMaterial({ color: new THREE.Color("#4a3c30"), roughness: 0.95, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 });
     var gasketMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#1a1b20"), roughness: 0.75, metalness: 0 });
 
@@ -229,9 +278,13 @@
       t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(rx, 1); t.anisotropy = renderer.capabilities.getMaxAnisotropy();
       return t;
     }
-    var skinMat = new THREE.MeshStandardMaterial({ map: photoTex(kit ? "textura-kit-primario.webp" : "textura-filtro-cuerpo.webp", kit ? 6 : 7), roughness: 0.55, metalness: 0.08, transparent: true });
+    var skinTex = kit ? photoTex("textura-kit-primario.webp", 6) : meshPaperTex(7.25, 1.75);
+    if (!kit) { skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); }
+    var skinMat = new THREE.MeshStandardMaterial({ map: skinTex, bumpMap: kit ? null : skinTex, bumpScale: kit ? 0 : 1.2, roughness: kit ? 0.55 : 0.7, metalness: kit ? 0.08 : 0.15, transparent: true });
     var skin = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.06, R + 0.06, H - 0.02, 128, 1, true), skinMat);
-    var capSkinMat = new THREE.MeshStandardMaterial({ map: photoTex("textura-filtro-tapa.webp", 9), roughness: 0.3, metalness: 0.55 });
+    var bandTex = kit ? photoTex("textura-filtro-tapa.webp", 9) : capBandTex(6);
+    if (!kit) bandTex.colorSpace = THREE.SRGBColorSpace;
+    var capSkinMat = new THREE.MeshStandardMaterial({ map: bandTex, roughness: kit ? 0.3 : 0.55, metalness: kit ? 0.55 : 0.35 });
     if (!kit) [capTop, capBot].forEach(function (c, k) {
       var band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.103, R + 0.103, 0.27, 128, 1, true), capSkinMat);
       band.position.y = k ? 0.135 : -0.135; c.add(band);
@@ -334,7 +387,7 @@
       meshMat.color.copy(meshClean).lerp(metalDirty, dirt * 0.85);
       skinMat.color.copy(WHITE).lerp(skinDirty, dirt * 0.9);
       capSkinMat.color.copy(WHITE).lerp(skinDirty, dirt * 0.85);
-      capMat.roughness = lerp(0.28, 0.75, dirt);
+      capMat.roughness = lerp(kit ? 0.28 : 0.5, 0.8, dirt);
       meshMat.roughness = lerp(0.35, 0.8, dirt);
 
       shadow.position.y = baseBot - ex * 1.35 - 0.3;
