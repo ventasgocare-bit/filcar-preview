@@ -1280,3 +1280,22 @@ h1, h2, h3, .hero h1, .page-hero h1, .section-head h2, .cta-band h2, .story h2, 
   .slide-media::after { background: none; }
   .slide-copy { padding-top: 6px; }
 }
+
+/* ===== Portada: división limpia, foto completa a la derecha ===== */
+.slides { background: #f4f3ef; }
+.slide-media { width: 58%; -webkit-mask-image: none; mask-image: none; clip-path: none; }
+.slide-media::after { display: none; }
+.slide-media img { filter: none; }
+.slide-copy { max-width: 440px; padding: 60px 0 100px; }
+.slides h1, .slides h2 { font-size: clamp(2rem, 3.6vw, 3.1rem); max-width: 13ch; margin-bottom: 14px; }
+.slide-copy p { margin-bottom: 28px; max-width: 34ch; }
+.slide-k { font-size: .74rem; color: var(--muted); letter-spacing: .12em; }
+.slide-k::before { content: ""; display: inline-block; width: 22px; height: 2px; background: var(--red); vertical-align: middle; margin-right: 10px; }
+.slides-nav { width: 42%; left: 0; right: auto; }
+.slides-arrows { position: absolute; right: -58vw; }
+@media (min-width: 861px) { .slides-nav { width: auto; right: 0; } .slides-arrows { position: static; } .slides-dots { width: 42%; } }
+@media (max-width: 860px) {
+  .slide-media { width: 100%; height: 66vw; max-height: 400px; -webkit-mask-image: none; mask-image: none; }
+  .slide-copy { padding: 24px 0 72px; }
+  .slides-nav { width: auto; right: 0; }
+}
