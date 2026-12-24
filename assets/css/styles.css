@@ -1361,3 +1361,13 @@ h1, h2, h3, h4 { letter-spacing: 0; font-weight: 700; line-height: 1.1; }
 .types--hero .types-row { margin: 0; width: 100%; overflow: hidden; scroll-snap-type: none; }
 .types--hero .type { min-width: 0; width: auto; flex: none; }
 @media (max-width: 860px) { .types--hero .type b { font-size: .98rem; } .types--hero .type-ph { width: 46px; height: 46px; flex: none; } }
+
+/* ===== Tipografía corporativa (Roboto) ===== */
+:root { --f-display: "Roboto", "Helvetica Neue", Arial, sans-serif; --f-body: "Roboto", "Helvetica Neue", Arial, sans-serif; }
+h1, h2, h3, h4 { font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+.slides h1, .slides h2 { font-weight: 500; font-size: clamp(1.8rem, 2.8vw, 2.5rem); }
+.slides { height: clamp(480px, 64vh, 600px); }
+.slide-copy { padding: 40px 0 90px; }
+.slides-nav { bottom: 34px; }
+@media (max-width: 860px) { .slides { height: auto; } .slide-copy { padding: 0 0 72px; } .slides-nav { bottom: 24px; } }
+.brands-band { border-bottom: 1px solid var(--line); }
