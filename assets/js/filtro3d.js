@@ -294,9 +294,9 @@
 
     // Pegamento (historia): se vierte en el canal de la tapa inferior, como en
     // el taller, y después se asienta el papel nuevo. Color vainilla.
-    var glue = null, glueGeo = null, stream = null, glueMat = null, GSEG = 160, gIn = RI - 0.02, gOut = R + 0.065, gMid = (gIn + gOut) / 2;
+    var glue = null, glueGeo = null, stream = null, glueMat = null, bottle = null, pour = null, GSEG = 160, gIn = RI - 0.02, gOut = R + 0.065, gMid = (gIn + gOut) / 2;
     if (!kit) {
-      glueMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#d8c393"), roughness: 0.3, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.15, side: THREE.DoubleSide });
+      glueMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#b89a5e"), roughness: 0.38, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.25, side: THREE.DoubleSide });
       // perfil del cordón: base plana y superficie levemente abombada
       glueGeo = new THREE.LatheGeometry([
         new THREE.Vector2(gIn, 0), new THREE.Vector2(gOut, 0), new THREE.Vector2(gOut, 0.06),
@@ -306,7 +306,17 @@
       glue = new THREE.Mesh(glueGeo, glueMat); glue.visible = false;
       stream = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 1, 20, 1, true), glueMat);
       stream.visible = false;
-      filter.add(glue, stream);
+      // botella plástica blanca (como la del taller); la boquilla queda en el origen
+      var bottleMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f1eee6"), roughness: 0.55, metalness: 0 });
+      bottle = new THREE.Group();
+      var bTilt = new THREE.Group(); bTilt.rotation.x = 0.75; bottle.add(bTilt);
+      var bBody = new THREE.Mesh(lathe([[0.001, 0.12], [0.06, 0.12], [0.07, 0.2], [0.24, 0.3], [0.26, 0.36], [0.26, 0.78], [0.24, 0.82], [0.001, 0.82]]), bottleMat);
+      var bNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.13, 24, 1, true), bottleMat); bNeck.position.y = 0.065;
+      bTilt.add(bBody, bNeck);
+      bottle.visible = false;
+      pour = new THREE.Group();
+      pour.add(glue, stream, bottle);
+      capBot.add(pour);
     }
     var sec = null;
     if (kit) {
@@ -347,7 +357,7 @@
       Array.prototype.forEach.call(opts.labels.querySelectorAll("[data-label]"), function (n) { labels[n.getAttribute("data-label")] = n; });
     }
 
-    var state = { p: 0, explode: 0, explodeTarget: 0, mx: 0, my: 0, tx: 0, ty: 0, spin: 0 };
+    var state = { p: 0, glueT: 0, explode: 0, explodeTarget: 0, mx: 0, my: 0, tx: 0, ty: 0, spin: 0 };
     var halfW = story ? 3.2 : 2.25, halfH = story ? 2.45 : 2.2;
 
     function resize() {
@@ -378,17 +388,25 @@
       var e1 = seg(p, 0.04, 0.24);   // se desarma
       var e2 = seg(p, 0.24, 0.40);   // sale el papel saturado
       var e3 = seg(p, 0.40, 0.54);   // limpieza de metales
-      var eg = clamp((p - 0.56) / (0.70 - 0.56), 0, 1); // se vierte el pegamento (lineal: avanza parejo)
+      // se vierte el pegamento: al llegar al paso se reproduce solo (~2,5 s),
+      // así se ve completo aunque el scroll sea lento o rápido
+      var eg = state.glueT;
       var e4 = seg(p, 0.71, 0.85);   // entra papel nuevo y se asienta en el pegamento
       var e5 = seg(p, 0.87, 0.98);   // se vuelve a armar
       var ex = e1 * (1 - e5);
       setSkin(1 - clamp(ex * 4, 0, 1));
 
-      capTop.position.y = baseTop + ex * 1.55;
-      capBot.position.y = baseBot - ex * 1.35;
-      outer.position.x = ex * 1.95;
-      outer.position.y = ex * 0.1;
-      tube.position.y = 0;
+      // paso del pegamento: la tapa inferior pasa al frente, grande y vista
+      // desde arriba; el resto de las piezas se aparta
+      var f = glue ? seg(p, 0.53, 0.58) * (1 - seg(p, 0.70, 0.75)) : 0;
+      capTop.position.y = baseTop + ex * 1.55 + f * 0.9;
+      capBot.position.set(0, lerp(baseBot - ex * 1.35, -0.35, f), f * 1.1);
+      capBot.scale.setScalar(1 + f * 0.3);
+      capBot.rotation.x = f * 0.55;
+      outer.position.x = ex * 1.95 + f * 1.3;
+      outer.position.y = ex * 0.1 + f * 0.6;
+      outer.position.z = -f * 1.2;
+      tube.position.set(-f * 1.6, f * 1.1, -f * 1.4);
 
       // El papel sale y entra por el mismo lado que la malla (derecha),
       // pasando por detrás de ella.
@@ -413,11 +431,13 @@
       capMat.roughness = lerp(kit ? 0.28 : 0.5, 0.8, dirt);
       meshMat.roughness = lerp(0.35, 0.8, dirt);
 
-      shadow.position.y = baseBot - ex * 1.35 - 0.3;
+      shadow.position.y = lerp(baseBot - ex * 1.35 - 0.3, -0.85, f);
+      shadow.position.z = f * 1.1;
 
       if (glue) {
         // el cordón crece alrededor del canal mientras cae el chorro
-        var gy = capBot.position.y + 0.012;
+        var gy = 0.012;
+        pour.rotation.y = -capBot.rotation.y; // el pegamento no gira con la tapa
         glue.position.y = gy;
         glue.visible = eg > 0.001;
         var per = glueGeo.index ? glueGeo.index.count / GSEG : 0;
@@ -427,14 +447,26 @@
         stream.visible = sOn;
         if (sOn) {
           var head = clamp(eg / 0.08, 0, 1), tail = clamp((eg - 0.9) / 0.1, 0, 1);
-          var top = gy + 1.9, bottom = gy + 0.05;
+          var top = gy + 0.95, bottom = gy + 0.05;
           var y0 = lerp(top, bottom, head), y1 = lerp(top, bottom, tail);
           var len = Math.max(0.001, y0 - y1 === 0 ? 0.001 : Math.abs(y1 - (tail > 0 ? y1 : top)));
           var lo = y0, hi = tail > 0 ? y1 : top;
           if (tail > 0) { lo = bottom; hi = lerp(top, bottom, tail); }
           len = Math.max(0.001, hi - lo);
           stream.scale.set(1, len, 1);
-          stream.position.set(0, (hi + lo) / 2, gMid);
+          // el chorro recorre el círculo y deja el cordón detrás
+          var ang = Math.PI * 2 * clamp(eg * 1.04, 0, 1);
+          stream.position.set(Math.sin(ang) * gMid, (hi + lo) / 2, Math.cos(ang) * gMid);
+        }
+        // la botella da la vuelta vertiendo; entra y sale con una escala suave
+        var bOn = eg > 0.001 && eg < 0.999 && f > 0.3;
+        bottle.visible = bOn;
+        if (bOn) {
+          var bs = clamp(Math.min(eg / 0.06, (1 - eg) / 0.06), 0, 1) * f;
+          var ba = Math.PI * 2 * clamp(eg * 1.04, 0, 1);
+          bottle.position.set(Math.sin(ba) * gMid, top, Math.cos(ba) * gMid);
+          bottle.rotation.y = ba;
+          bottle.scale.setScalar(Math.max(0.001, bs));
         }
       }
 
@@ -444,7 +476,7 @@
         placeLabel("mesh", outer, -0.4, H / 2 + 0.28, la);
         placeLabel("old", mediaOld, -0.6, -H / 2 - 0.35, clamp(e1 * 1.4, 0, 1) * (1 - e2));
         placeLabel("new", mediaNew, -1.35, 0.25, clamp(e4 * 1.3, 0, 1) * (1 - e5));
-        if (glue) placeLabel("glue", capBot, 1.15, -0.05, clamp(eg * 3, 0, 1) * (1 - e4));
+        if (glue) placeLabel("glue", capBot, -1.9, -0.55, clamp(eg * 3, 0, 1) * (1 - e4));
       }
     }
 
@@ -468,6 +500,12 @@
       state.tx += (state.mx - state.tx) * 0.06;
       state.ty += (state.my - state.ty) * 0.06;
       state.spin += dt * (story ? 0.12 : 0.32);
+      if (story) {
+        if (state.p < 0.555) state.glueT = Math.max(0, state.glueT - dt / 0.6);
+        else if (state.p >= 0.71) state.glueT = 1;
+        else if (state.p >= 0.575) state.glueT = Math.min(1, state.glueT + Math.min((now - (state.lastNow || now)) / 1000, 0.25) / 2.4);
+        state.lastNow = now; // tiempo real: en celulares lentos dura lo mismo
+      }
       if (story) {
         // En la vista explotada cada pieza gira sobre su propio eje: así las
         // piezas separadas quedan en su lugar de la pantalla.
