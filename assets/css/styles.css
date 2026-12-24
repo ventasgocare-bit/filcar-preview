@@ -1324,3 +1324,40 @@ h1, h2, h3, .hero h1, .page-hero h1, .section-head h2, .cta-band h2, .story h2, 
   .slides h1, .slides h2 { font-size: clamp(2rem, 9vw, 2.6rem); }
 }
 .svc-n { display: none; }
+
+/* ===== Tipografía industrial (Barlow) y portada práctica ===== */
+:root { --f-display: "Barlow Semi Condensed", "Barlow", "Helvetica Neue", Arial, sans-serif; --f-body: "Barlow", "Helvetica Neue", Arial, sans-serif; }
+body { font-family: var(--f-body); }
+h1, h2, h3, h4 { letter-spacing: 0; font-weight: 700; line-height: 1.1; }
+.eyebrow, .tag, .topbar, .hero-points, .stat span, .path .num, .cat-card .code, .compare h3, .steps li::before, .dd-menu .num, .path .badge { font-family: var(--f-body); letter-spacing: .04em; }
+.mono, .pcard-code, .coupon b, .slide-coupon b { font-family: var(--f-mono); }
+.slides h1, .slides h2 { font-size: clamp(1.9rem, 3vw, 2.6rem); font-weight: 600; line-height: 1.15; max-width: 20ch; text-transform: none; }
+.slide-copy p { font-size: 1.05rem; }
+.slides { height: clamp(500px, 66vh, 620px); }
+.slide-copy { padding: 40px 0 150px; }
+.slides-nav { bottom: 130px; }
+/* líneas de filtros encima del borde de la portada */
+.types--hero { position: relative; z-index: 4; margin-top: -96px; padding: 0 0 28px; background: transparent; border: 0; }
+.types--hero .types-head { display: none; }
+.types--hero .types-row { background: #fff; border-radius: 10px; box-shadow: 0 18px 40px -22px rgba(13,18,48,.45); display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 0; overflow: hidden; }
+.types--hero .type { border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 18px 20px; border-right: 1px solid var(--line); }
+.types--hero .type:last-child { border-right: 0; }
+.types--hero .type:hover { background: var(--paper); transform: none; }
+.types--hero .type b { font-family: var(--f-display); font-size: 1.08rem; font-weight: 600; }
+@media (max-width: 860px) {
+  .slides { height: auto; }
+  .slide-copy { padding: 0 0 120px; }
+  .slides-nav { bottom: 100px; }
+  .slides h1, .slides h2 { font-size: clamp(1.7rem, 7.4vw, 2.1rem); }
+  .types--hero { margin-top: -72px; }
+  .types--hero .types-row { grid-template-columns: 1fr 1fr; }
+  .types--hero .type { padding: 14px 12px; border-bottom: 1px solid var(--line); }
+  .types--hero .type:nth-child(2n) { border-right: 0; }
+  .types--hero .type:nth-child(n+3) { border-bottom: 0; }
+  .types--hero .type-go { display: none; }
+  .types--hero .type small { display: none; }
+}
+.codebar { border-top: 0; }
+.types--hero .types-row { margin: 0; width: 100%; overflow: hidden; scroll-snap-type: none; }
+.types--hero .type { min-width: 0; width: auto; flex: none; }
+@media (max-width: 860px) { .types--hero .type b { font-size: .98rem; } .types--hero .type-ph { width: 46px; height: 46px; flex: none; } }
