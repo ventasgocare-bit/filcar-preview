@@ -390,15 +390,20 @@
       outer.position.y = ex * 0.1;
       tube.position.y = 0;
 
+      // El papel sale y entra por el mismo lado que la malla (derecha),
+      // pasando por detrás de ella.
       mediaOld.visible = e2 < 1;
-      mediaOld.position.x = -e2 * 2.4;
-      mediaOld.position.y = -e2 * 0.5;
-      mediaOld.rotation.z = e2 * 0.35;
-      paperOld.opacity = 1 - e2 * 0.95;
+      mediaOld.position.x = e2 * 4.6;
+      mediaOld.position.z = -Math.sin(e2 * Math.PI) * 1.1 - e2 * 0.4;
+      mediaOld.position.y = 0;
+      mediaOld.rotation.z = 0;
+      paperOld.opacity = 1 - clamp((e2 - 0.55) / 0.45, 0, 1);
 
       mediaNew.visible = e4 > 0;
-      mediaNew.position.y = (1 - e4) * 3.2;
-      paperNew.opacity = e4;
+      mediaNew.position.x = (1 - e4) * 4.6;
+      mediaNew.position.z = -Math.sin((1 - e4) * Math.PI) * 1.1 - (1 - e4) * 0.4;
+      mediaNew.position.y = 0;
+      paperNew.opacity = clamp(e4 / 0.4, 0, 1);
 
       var dirt = 1 - e3;
       capMat.color.copy(metalClean).lerp(metalDirty, dirt * 0.85);
@@ -437,7 +442,7 @@
         var la = clamp(e1 * 1.4 - e5 * 1.4, 0, 1);
         placeLabel("top", capTop, -1.9, 0.12, la);
         placeLabel("mesh", outer, -0.4, H / 2 + 0.28, la);
-        placeLabel("old", mediaOld, 0, -H / 2 - 0.35, clamp(e1 * 1.4, 0, 1) * (1 - e2));
+        placeLabel("old", mediaOld, -0.6, -H / 2 - 0.35, clamp(e1 * 1.4, 0, 1) * (1 - e2));
         placeLabel("new", mediaNew, -1.35, 0.25, clamp(e4 * 1.3, 0, 1) * (1 - e5));
         if (glue) placeLabel("glue", capBot, 1.15, -0.05, clamp(eg * 3, 0, 1) * (1 - e4));
       }
