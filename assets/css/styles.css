@@ -1371,3 +1371,17 @@ h1, h2, h3, h4 { font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
 .slides-nav { bottom: 34px; }
 @media (max-width: 860px) { .slides { height: auto; } .slide-copy { padding: 0 0 72px; } .slides-nav { bottom: 24px; } }
 .brands-band { border-bottom: 1px solid var(--line); }
+
+/* portada más contenida, letra más liviana */
+.slides h1, .slides h2 { font-weight: 500; font-size: clamp(1.6rem, 2.4vw, 2.2rem); line-height: 1.2; letter-spacing: 0; }
+.slide-copy p { font-size: 1rem; font-weight: 400; }
+.slides .btn { font-weight: 500; }
+@media (max-width: 860px) {
+  .slide, .slide.is-on, .slide .wrap { min-height: 64vh; }
+  .slides h1, .slides h2 { font-size: 1.55rem; }
+  .slide-copy p { font-size: .95rem; margin-bottom: 20px; }
+  .slides .btn-row .btn { padding: 12px 10px; font-size: .9rem; }
+}
+.sectors-top { padding-top: 48px; }
+.sectors-top .section-head { margin-bottom: 22px; }
+.sectors-top .note { margin-top: 14px; }
