@@ -15,6 +15,7 @@
   "email": "filtros@filcar.cl",
   "formEndpoint": "",
   "formAccessKey": "",
-  "stockCsvUrl": ""
+  "stockCsvUrl": "",
+  "inventarioUrl": ""
 };
 })();

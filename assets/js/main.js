@@ -373,6 +373,51 @@
     };
   })();
 
+  /* ---------- Stock en vivo desde la planilla de Google (inventarioUrl) ---------- */
+  var Vivo = (function () {
+    var url = CFG.inventarioUrl, cbs = [], data = null, pend = false, KEY = "filcar-vivo";
+    function flush() { cbs.splice(0).forEach(function (f) { try { f(data); } catch (e) {} }); }
+    function get(cb) {
+      if (!url || location.protocol.indexOf("http") !== 0) return;
+      if (data) return cb(data);
+      cbs.push(cb); if (pend) return; pend = true;
+      try { var c = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (c && Date.now() - c.t < 60000) { data = c.d; return flush(); } } catch (e) {}
+      fetch(url, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.productos) return;
+        data = j.productos;
+        try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d: data })); } catch (e) {}
+        flush();
+      }).catch(function () {});
+    }
+    function aplicar(it, d) {
+      var v = d && it && d[it.slug]; if (!v) return it;
+      if (v.u !== null && v.u !== undefined && v.u !== "") {
+        it.unidades = v.u;
+        it.stock = typeof v.u === "number" ? (v.u <= 0 ? "agotado" : v.u < 5 ? "pocas" : "disponible") : "disponible";
+      }
+      if (v.p) it.precio = v.p;
+      if (v.f && (!it.foto || /sin-foto/.test(it.foto))) { it.foto = v.f; it.fotoVivo = true; }
+      it.web = v.w !== false;
+      return it;
+    }
+    function enviarPedido(list) {
+      if (!url || !list.length) return;
+      var body = JSON.stringify({ tipo: "pedido", items: list.map(function (x) { return { codigo: x.codigo, nombre: x.nombre, qty: x.qty }; }) });
+      var firma = body, ultimo = "";
+      try { ultimo = sessionStorage.getItem("filcar-ped-env") || ""; } catch (e) {}
+      if (ultimo === firma) return; // mismo pedido enviado dos veces seguidas
+      try { sessionStorage.setItem("filcar-ped-env", firma); } catch (e) {}
+      try { if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: "text/plain" }))) return; } catch (e) {}
+      fetch(url, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain" }, body: body }).catch(function () {});
+    }
+    return { get: get, aplicar: aplicar, enviarPedido: enviarPedido };
+  })();
+  function txtUnidades(it) {
+    if (typeof it.unidades !== "number") return "Disponible en bodega";
+    if (it.unidades <= 0) return "Agotado por ahora. Consúltanos: lo podemos conseguir o fabricar.";
+    return it.unidades + (it.unidades === 1 ? " unidad disponible" : " unidades disponibles");
+  }
+
   function fotoUrl(f) { return f ? (/^https?:/.test(f) ? f : "assets/img/" + f) : "assets/img/linea-filtros-industriales.webp"; }
 
   function initPedido() {
@@ -398,6 +443,7 @@
     function open(v) { panel.hidden = !v; document.documentElement.classList.toggle("pedido-abierto", !!v); }
     bar.querySelector(".pedido-open").addEventListener("click", function () { open(true); });
     panel.querySelector(".pedido-close").addEventListener("click", function () { open(false); });
+    panel.querySelector(".pedido-send").addEventListener("click", function () { Vivo.enviarPedido(Pedido.list()); });
     panel.querySelector(".pedido-clear").addEventListener("click", function () { Pedido.clear(); open(false); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") open(false); });
     listEl.addEventListener("click", function (e) {
@@ -530,6 +576,11 @@
     if (search) search.addEventListener("input", render);
     filters.forEach(function (f) { f.addEventListener("change", render); });
     render();
+    Vivo.get(function (d) {
+      items.forEach(function (it) { Vivo.aplicar(it, d); });
+      items = items.filter(function (it) { return it.web !== false; });
+      render();
+    });
     if (CFG.stockCsvUrl && location.protocol.indexOf("http") === 0) {
       fetch(CFG.stockCsvUrl, { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
         var rows = parseCSV(t); if (rows.length) { items = rows; render(); }
@@ -553,10 +604,30 @@
     var inp = $(".qty input", f);
     $$("[data-step]", f).forEach(function (b) { b.addEventListener("click", function () { inp.value = Math.max(1, (parseInt(inp.value, 10) || 1) + parseInt(b.getAttribute("data-step"), 10)); }); });
     var add = $("[data-ficha-add]", f);
+    Vivo.get(function (d) {
+      Vivo.aplicar(it, d);
+      var st = $(".ficha-stock", f), pr = $(".ficha-precio", f);
+      if (st) { st.className = "ficha-stock is-" + it.stock; st.textContent = txtUnidades(it); }
+      if (pr && precioNum(it.precio)) pr.innerHTML = clp(precioNum(it.precio)) + " <small>IVA incluido</small>";
+      if (it.fotoVivo && main) main.src = it.foto;
+    });
     if (add) add.addEventListener("click", function () {
       Pedido.add(it, inp ? inp.value : 1);
       add.textContent = "Agregado ✓"; add.classList.add("is-added");
       setTimeout(function () { add.textContent = "Agregar al pedido"; add.classList.remove("is-added"); }, 1400);
+    });
+  }
+
+  /* ---------- Portada: "En bodega ahora" con stock en vivo ---------- */
+  function initRail() {
+    var cards = $$(".pcard[data-slug]"); if (!cards.length) return;
+    Vivo.get(function (d) {
+      cards.forEach(function (c) {
+        var it = Vivo.aplicar({ slug: c.getAttribute("data-slug") }, d), s = $(".pcard-stock", c);
+        if (it.web === false) { c.hidden = true; return; }
+        var im = $(".pcard-ph img", c); if (it.fotoVivo && im) { im.src = it.foto; im.removeAttribute("srcset"); }
+        if (s && typeof it.unidades === "number") { s.lastChild.textContent = it.unidades > 0 ? it.unidades + " u. en bodega" : "Agotado por ahora"; c.classList.toggle("is-agotado", it.unidades <= 0); }
+      });
     });
   }
 
@@ -578,6 +649,7 @@
     safe(initStock, "stock");
     safe(initPedido, "pedido");
     safe(initFicha, "ficha");
+    safe(initRail, "rail");
     safe(initYear, "year");
     safe(initCopy, "copy");
     safe(initSlides, "slides");
